@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { doubleDice, type CharacterInput } from '@vtt4all/shared';
-import { attackOptions, rollAttack, rollDamage } from './attacks.js';
+import { adjustDamage, doubleDice, type CharacterInput } from '@vtt4all/shared';
+import { applyDamage, attackOptions, rollAttack, rollDamage } from './attacks.js';
 import { Compendium } from './compendium.js';
 import type { AppContext } from './context.js';
 import { openDatabase, runMigrations } from './db.js';
@@ -12,7 +12,12 @@ function setup() {
   const db = openDatabase(':memory:');
   runMigrations(db);
   const store = new Store(db);
-  const ctx = { store, compendium, io: undefined, config: undefined } as unknown as AppContext;
+  // Socket.io falso: acepta las emisiones sin enviar nada.
+  const emitter: Record<string, unknown> = {};
+  emitter.to = () => emitter;
+  emitter.except = () => emitter;
+  emitter.emit = () => true;
+  const ctx = { store, compendium, io: emitter, config: undefined } as unknown as AppContext;
   const gm = store.createUser({ email: 'gm@example.com', displayName: 'GM', passwordHash: 'x', role: 'admin', locale: 'es' });
   const player = store.createUser({ email: 'pj@example.com', displayName: 'PJ', passwordHash: 'x', role: 'user', locale: 'es' });
   const wizard: CharacterInput = {
@@ -41,7 +46,7 @@ function setup() {
   store.setActiveScene(game.id, scene.id);
   const goblin = store.createToken({
     sceneId: scene.id, characterId: null, ownerId: null, label: 'Goblin', image: null,
-    x: 0, y: 0, size: 1, hidden: false, creatureKey: 'goblin-warrior', disposition: 'enemy',
+    x: 0, y: 0, size: 1, hidden: false, creatureKey: 'goblin-warrior', disposition: 'enemy', hpMax: 1000,
   });
   const dummy = store.createToken({
     sceneId: scene.id, characterId: null, ownerId: null, label: 'Muñeco', image: null,
@@ -106,6 +111,41 @@ describe('Ataques con conjuros', () => {
     expect(() => rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'mm' })).toThrow();
     store.updateToken(goblin.id, { hidden: true });
     expect(() => rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'fb' })).toThrow();
+  });
+
+  it('el daño se resta de los PV del objetivo', () => {
+    const { ctx, store, base, goblin } = setup();
+    for (let i = 0; i < 300; i++) {
+      const before = store.findToken(goblin.id)!.hp!.current;
+      const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'fb' });
+      if (result.hit === false) continue;
+      const { roll, applied } = rollDamage(ctx, { gameId: base.gameId, userId: base.userId, attackId: result.attackId });
+      expect(applied?.amount).toBe(roll.total);
+      expect(store.findToken(goblin.id)!.hp!.current).toBe(before - roll.total);
+      return;
+    }
+    throw new Error('Ningún ataque impactó en 300 intentos');
+  });
+
+  it('a los personajes se les resta de la hoja y nunca baja de 0', () => {
+    const { ctx, store, base, character } = setup();
+    const scene = store.findGame(base.gameId)!.activeSceneId!;
+    const token = store.createToken({
+      sceneId: scene, characterId: character.id, ownerId: base.userId, label: 'Mira', image: null,
+      x: 0, y: 0, size: 1, hidden: false, creatureKey: null, disposition: 'ally',
+    });
+    const result = applyDamage(ctx, base.gameId, token.id, 999, 'fire');
+    expect(result).toMatchObject({ defeated: true });
+    expect(store.findCharacter(character.id)!.sheet.currentHp).toBe(0);
+  });
+
+  it('aplica inmunidad, resistencia y vulnerabilidad', () => {
+    const defenses = { immunities: 'poison', resistances: 'cold, fire', vulnerabilities: 'radiant' };
+    expect(adjustDamage(9, 'poison', defenses)).toEqual({ amount: 0, adjustment: 'immune' });
+    expect(adjustDamage(9, 'fire', defenses)).toEqual({ amount: 4, adjustment: 'resistant' });
+    expect(adjustDamage(9, 'radiant', defenses)).toEqual({ amount: 18, adjustment: 'vulnerable' });
+    expect(adjustDamage(9, 'acid', defenses)).toEqual({ amount: 9, adjustment: null });
+    expect(adjustDamage(9, null, defenses)).toEqual({ amount: 9, adjustment: null });
   });
 
   it('el crítico duplica los dados', () => {

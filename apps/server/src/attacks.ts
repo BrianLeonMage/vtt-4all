@@ -3,6 +3,7 @@ import {
   roll,
   spellAttackBonus,
   spellDamageAt,
+  adjustDamage,
   type AttackOption,
   type AttackResult,
   type CharacterDetail,
@@ -12,6 +13,7 @@ import {
 import type { AppContext } from './context.js';
 import { HttpError } from './lib/errors.js';
 import { newId } from './lib/ids.js';
+import { broadcastCharacterTokens, broadcastToken } from './tokens.js';
 
 /**
  * Ataques con conjuros.
@@ -29,6 +31,7 @@ interface PendingAttack {
   characterId: string;
   spellId: string;
   slotLevel: number | null;
+  targetTokenId: string;
   attacker: string;
   target: string;
   spell: string;
@@ -116,6 +119,7 @@ export function rollAttack(
     characterId: character.id,
     spellId: entry.id,
     slotLevel: spell.level === 0 ? null : (input.slotLevel ?? spell.level),
+    targetTokenId: token.id,
     attacker: character.name,
     target: token.label,
     spell: entry.name,
@@ -136,7 +140,10 @@ export function rollAttack(
   return { result: { attackId, roll: attackRoll, natural, hit, crit }, message };
 }
 
-export function rollDamage(ctx: AppContext, input: { gameId: string; userId: string; attackId: string }): { roll: RollResult; message: ChatMessage } {
+export function rollDamage(
+  ctx: AppContext,
+  input: { gameId: string; userId: string; attackId: string },
+): { roll: RollResult; message: ChatMessage; applied: { amount: number; adjustment: ReturnType<typeof adjustDamage>['adjustment']; defeated: boolean } | null } {
   prune();
   const attack = pending.get(input.attackId);
   if (!attack || attack.userId !== input.userId || attack.gameId !== input.gameId) {
@@ -152,6 +159,9 @@ export function rollDamage(ctx: AppContext, input: { gameId: string; userId: str
   if (!spell || !formula) throw new HttpError(400, 'Este conjuro no tiene dados de daño');
 
   const damageRoll = roll(attack.crit ? doubleDice(formula) : formula);
+  const damageType = spell.damageTypes[0] ?? null;
+  const applied = applyDamage(ctx, attack.gameId, attack.targetTokenId, damageRoll.total, damageType);
+
   const message = ctx.store.addMessage({
     gameId: attack.gameId,
     userId: attack.userId,
@@ -165,10 +175,46 @@ export function rollDamage(ctx: AppContext, input: { gameId: string; userId: str
       attacker: attack.attacker,
       target: attack.target,
       spell: attack.spell,
-      damageType: spell.damageTypes[0] ?? null,
+      damageType,
       crit: attack.crit,
       healing: false,
+      applied: applied?.amount ?? null,
+      adjustment: applied?.adjustment ?? null,
+      targetDefeated: applied?.defeated ?? false,
     },
   });
-  return { roll: damageRoll, message };
+  return { roll: damageRoll, message, applied };
+}
+
+/**
+ * Resta el daño de los PV del objetivo y avisa a la partida.
+ * Personajes: PV de su hoja. Criaturas y tokens a mano: PV del token, con las
+ * resistencias, inmunidades y vulnerabilidades de la criatura del compendio.
+ * Devuelve null si el objetivo ya no existe o no tiene PV.
+ */
+export function applyDamage(
+  ctx: AppContext,
+  gameId: string,
+  tokenId: string,
+  total: number,
+  damageType: string | null,
+): { amount: number; adjustment: ReturnType<typeof adjustDamage>['adjustment']; defeated: boolean } | null {
+  const token = ctx.store.findToken(tokenId);
+  if (!token || token.gameId !== gameId || !token.hp) return null;
+
+  // Las defensas se leen en inglés: los tipos de daño del compendio están en inglés.
+  const creature = token.creatureKey ? ctx.compendium.creature(token.creatureKey, 'en') : undefined;
+  const { amount, adjustment } = adjustDamage(total, damageType, creature ?? null);
+  const current = Math.max(0, token.hp.current - amount);
+
+  if (token.characterId) {
+    const character = ctx.store.findCharacter(token.characterId);
+    if (!character) return null;
+    ctx.store.updateCharacter(character.id, { ...character.data, currentHp: current });
+    broadcastCharacterTokens(ctx, character.id);
+  } else {
+    const updated = ctx.store.setTokenHp(token.id, current, token.hp.max);
+    broadcastToken(ctx, gameId, 'token:updated', updated);
+  }
+  return { amount, adjustment, defeated: current === 0 };
 }

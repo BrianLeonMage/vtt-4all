@@ -186,9 +186,9 @@ export function setupRealtime(ctx: AppContext, log: FastifyBaseLogger): void {
       handle(ack, () => {
         const { game } = currentGame();
         const { attackId } = parse(attackDamageSchema, payload);
-        const { roll: damageRoll, message } = rollDamage(ctx, { gameId: game.id, userId: user.id, attackId });
+        const { roll: damageRoll, message, applied } = rollDamage(ctx, { gameId: game.id, userId: user.id, attackId });
         broadcastMessage(message);
-        return { roll: damageRoll };
+        return { roll: damageRoll, applied };
       }),
     );
 

@@ -350,7 +350,15 @@
     "again": "Another attack",
     "noOptions": "You don't have any attack spells. Add them from the compendium in your sheet's Spells tab (for example, Fire Bolt).",
     "chatAttack": "{{attacker}} attacks {{target}} with {{spell}}",
-    "chatDamage": "{{spell}} damage to {{target}} {{type}}"
+    "chatDamage": "{{spell}} damage to {{target}} {{type}}",
+    "applied": "−{{amount}} HP to {{target}}",
+    "falls": "{{target}} falls!",
+    "notApplied": "{{target}} has no HP: the GM adjusts the damage by hand.",
+    "adjustments": {
+      "resistant": "Resistant (half)",
+      "immune": "Immune",
+      "vulnerable": "Vulnerable (double)"
+    }
   },
   "hp": {
     "title": "{{name}} HP",

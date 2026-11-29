@@ -37,6 +37,13 @@ function MetaHeader({ message }: { message: ChatMessage }) {
         {t('attack.chatDamage', { spell: meta.spell, target: meta.target, type })}
         {meta.crit && ` · ${t('attack.critShort')}`}
       </span>
+      {meta.applied !== null && meta.applied !== undefined && (
+        <span className={meta.targetDefeated ? 'verdict verdict--crit' : 'muted'}>
+          {meta.adjustment && `${t(`attack.adjustments.${meta.adjustment}`)} · `}
+          {t('attack.applied', { amount: meta.applied, target: meta.target })}
+          {meta.targetDefeated && ` ${t('attack.falls', { target: meta.target })}`}
+        </span>
+      )}
     </div>
   );
 }

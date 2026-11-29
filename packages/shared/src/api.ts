@@ -208,7 +208,36 @@ export type MessageMeta =
       damageType: string | null;
       crit: boolean;
       healing: boolean;
+      /** PV que se restaron al objetivo; null si el objetivo no tiene PV (lo aplica el GM). */
+      applied: number | null;
+      adjustment: DamageAdjustment;
+      targetDefeated: boolean;
     };
+
+export type DamageAdjustment = 'resistant' | 'immune' | 'vulnerable' | null;
+
+/** Lista de tipos de daño del compendio ("cold, fire, poison") a un conjunto. */
+function damageTypeSet(list: string | null | undefined): Set<string> {
+  return new Set((list ?? '').toLowerCase().split(/[,;]|\band\b/).map((part) => part.trim()).filter(Boolean));
+}
+
+/**
+ * Aplica inmunidad (0), resistencia (mitad, redondeando hacia abajo) o vulnerabilidad (doble)
+ * según el tipo de daño. Sin tipo, el daño no cambia.
+ */
+export function adjustDamage(
+  total: number,
+  damageType: string | null,
+  defenses: { immunities?: string | null; resistances?: string | null; vulnerabilities?: string | null } | null,
+): { amount: number; adjustment: DamageAdjustment } {
+  const amount = Math.max(0, total);
+  if (!damageType || !defenses) return { amount, adjustment: null };
+  const type = damageType.toLowerCase();
+  if (damageTypeSet(defenses.immunities).has(type)) return { amount: 0, adjustment: 'immune' };
+  if (damageTypeSet(defenses.resistances).has(type)) return { amount: Math.floor(amount / 2), adjustment: 'resistant' };
+  if (damageTypeSet(defenses.vulnerabilities).has(type)) return { amount: amount * 2, adjustment: 'vulnerable' };
+  return { amount, adjustment: null };
+}
 
 // ---------- Ataques ----------
 
@@ -232,6 +261,12 @@ export const attackRollSchema = z.object({
 });
 
 export const attackDamageSchema = z.object({ attackId: z.string().uuid() });
+
+export interface DamageResult {
+  roll: RollResult;
+  /** Lo que se restó al objetivo; null si no tiene PV. */
+  applied: { amount: number; adjustment: DamageAdjustment; defeated: boolean } | null;
+}
 
 export interface AttackResult {
   attackId: string;
@@ -280,7 +315,7 @@ export interface ClientToServerEvents {
   /** Al soltar: se guarda y se reenvía. */
   'token:move': (payload: z.input<typeof tokenMoveSchema>, ack: Ack<null>) => void;
   'attack:roll': (payload: z.input<typeof attackRollSchema>, ack: Ack<AttackResult>) => void;
-  'attack:damage': (payload: z.input<typeof attackDamageSchema>, ack: Ack<{ roll: RollResult }>) => void;
+  'attack:damage': (payload: z.input<typeof attackDamageSchema>, ack: Ack<DamageResult>) => void;
 }
 
 /** Formato de error de la API REST. */

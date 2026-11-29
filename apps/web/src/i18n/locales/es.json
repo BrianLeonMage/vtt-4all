@@ -350,7 +350,15 @@
     "again": "Otro ataque",
     "noOptions": "No tienes conjuros de ataque. Agrégalos desde el compendio en la pestaña Conjuros de tu hoja (por ejemplo, Rayo de fuego).",
     "chatAttack": "{{attacker}} ataca a {{target}} con {{spell}}",
-    "chatDamage": "Daño de {{spell}} a {{target}} {{type}}"
+    "chatDamage": "Daño de {{spell}} a {{target}} {{type}}",
+    "applied": "−{{amount}} PV a {{target}}",
+    "falls": "¡{{target}} cae!",
+    "notApplied": "{{target}} no tiene PV: el GM ajusta el daño a mano.",
+    "adjustments": {
+      "resistant": "Resistente (mitad)",
+      "immune": "Inmune",
+      "vulnerable": "Vulnerable (doble)"
+    }
   },
   "hp": {
     "title": "PV de {{name}}",

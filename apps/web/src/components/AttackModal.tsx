@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatModifier, type AttackOption, type AttackResult, type RollResult, type Token } from '@vtt4all/shared';
+import { formatModifier, type AttackOption, type AttackResult, type DamageResult, type Token } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
 import type { GameSocket } from '../lib/socket';
 
@@ -21,7 +21,7 @@ export function AttackModal({ gameId, target, socket, onClose }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [slotLevel, setSlotLevel] = useState<number | null>(null);
   const [attack, setAttack] = useState<AttackResult | null>(null);
-  const [damage, setDamage] = useState<RollResult | null>(null);
+  const [damage, setDamage] = useState<DamageResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,7 +71,7 @@ export function AttackModal({ gameId, target, socket, onClose }: Props) {
     setError(null);
     socket.emit('attack:damage', { attackId: attack.attackId }, (response) => {
       setBusy(false);
-      if (response.ok) setDamage(response.data.roll);
+      if (response.ok) setDamage(response.data);
       else setError(response.error);
     });
   }
@@ -168,13 +168,24 @@ export function AttackModal({ gameId, target, socket, onClose }: Props) {
               )}
 
               {damage && (
-                <div className="attack-result__roll">
-                  <span className="muted">{t('attack.damage')}</span>
-                  <strong className="attack-result__total">{damage.total}</strong>
-                  <span className="muted">
-                    {damage.expression} {damageType(selected?.damageType ?? null)}
-                  </span>
-                </div>
+                <>
+                  <div className="attack-result__roll">
+                    <span className="muted">{t('attack.damage')}</span>
+                    <strong className="attack-result__total">{damage.roll.total}</strong>
+                    <span className="muted">
+                      {damage.roll.expression} {damageType(selected?.damageType ?? null)}
+                    </span>
+                  </div>
+                  {damage.applied ? (
+                    <p className={damage.applied.defeated ? 'verdict verdict--crit' : 'verdict'}>
+                      {damage.applied.adjustment && `${t(`attack.adjustments.${damage.applied.adjustment}`)} · `}
+                      {t('attack.applied', { amount: damage.applied.amount, target: target.label })}
+                      {damage.applied.defeated && ` ${t('attack.falls', { target: target.label })}`}
+                    </p>
+                  ) : (
+                    <p className="muted">{t('attack.notApplied', { target: target.label })}</p>
+                  )}
+                </>
               )}
 
               <div className="row">
