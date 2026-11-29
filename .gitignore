@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+
+# Datos locales del servidor: base de datos e imágenes subidas
+data/
+
+# Contenido con derechos de autor: nunca al repositorio
+content/private/
+*.foundry.json
+
+.DS_Store

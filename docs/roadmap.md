@@ -1,0 +1,29 @@
+# Roadmap
+
+## 0.0.1 · MVP
+
+Flujo completo: me registro → creo un personaje → creo una partida → mi amigo entra → movemos tokens y tiramos dados juntos.
+
+| # | Bloque | Estado |
+|---|---|---|
+| 1 | Repositorio base: `server`, `web`, `shared`, pruebas, licencia | ✅ |
+| 2 | Servidor y base de datos: Fastify, SQLite, migraciones | 🟡 esqueleto listo |
+| 3 | Cuentas: registro, inicio de sesión, sesión con cookie; el primer usuario es admin | ⬜ |
+| 4 | Idiomas: i18next con español e inglés | 🟡 configurado |
+| 5 | Datos del SRD 5.2 empaquetados con el release | ⬜ |
+| 6 | Personajes: cuestionario, hoja básica, máximo 10 por cuenta | ⬜ |
+| 7 | Partidas: crear (máx. 2), unirse con código, máx. 10 jugadores, roles | ⬜ |
+| 8 | Tiempo real: salas, chat y dados calculados en el servidor | 🟡 motor de dados listo |
+| 9 | Escena: imagen de fondo, tokens libres, lista de tokens activos, máx. 10 escenas | ⬜ |
+| 10 | Termux: script de instalación y prueba en un celular real | 🟡 script inicial |
+
+Fuera del MVP: editor de escenas completo, dados 3D, subir de nivel, combate, homebrew e IA.
+
+## Después del MVP
+
+- **0.1** — Hoja completa (diseño propio), dados 3D, importar JSON de Forge VTT / Foundry.
+- **0.2** — Editor de escenas y homebrew del GM (objetos y conjuros).
+- **0.3** — Iniciativa, PV, condiciones y monstruos de Open5e.
+- **0.4** — Subir de nivel, niebla de guerra, IA local con Ollama.
+- **1.0** — Instalable en Linux y Termux, pulido, listo para desplegar en la nube.
+- **2.0** — Cuadrícula, generador de mapas y modo proyector para partidas presenciales.

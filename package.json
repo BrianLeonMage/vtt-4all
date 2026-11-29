@@ -1,0 +1,33 @@
+{
+  "name": "vtt-4all",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Tablero virtual open source para partidas de rol 5e, autoalojable en Linux y Termux.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "packages/shared",
+    "apps/server",
+    "apps/web"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w @vtt4all/shared",
+    "build": "npm run build:shared && npm run build -w @vtt4all/server && npm run build -w @vtt4all/web",
+    "dev": "npm run build:shared && concurrently -n server,web -c blue,magenta \"npm run dev -w @vtt4all/server\" \"npm run dev -w @vtt4all/web\"",
+    "start": "node apps/server/dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

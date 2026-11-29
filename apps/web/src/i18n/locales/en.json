@@ -1,0 +1,18 @@
+{
+  "app": {
+    "tagline": "Virtual tabletop for 5e roleplaying games"
+  },
+  "server": {
+    "checking": "Connecting to the server…",
+    "online": "Server online (v{{version}})",
+    "offline": "Could not connect to the server"
+  },
+  "dice": {
+    "title": "Dice test",
+    "placeholder": "e.g. 1d20+5 or 2d20kh1",
+    "roll": "Roll",
+    "total": "Total",
+    "error": "Could not roll: {{message}}"
+  },
+  "language": "Language"
+}

@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "esbenp.prettier-vscode",
+    "vitest.explorer",
+    "lokalise.i18n-ally",
+    "editorconfig.editorconfig"
+  ]
+}

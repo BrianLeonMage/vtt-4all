@@ -1,0 +1,18 @@
+{
+  "app": {
+    "tagline": "Tablero virtual para partidas de rol 5e"
+  },
+  "server": {
+    "checking": "Conectando con el servidor…",
+    "online": "Servidor en línea (v{{version}})",
+    "offline": "No se pudo conectar con el servidor"
+  },
+  "dice": {
+    "title": "Prueba de dados",
+    "placeholder": "Ej.: 1d20+5 o 2d20kh1",
+    "roll": "Tirar",
+    "total": "Total",
+    "error": "No se pudo tirar: {{message}}"
+  },
+  "language": "Idioma"
+}
