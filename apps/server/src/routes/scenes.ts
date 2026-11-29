@@ -8,15 +8,15 @@ import {
   createSceneSchema,
   createTokenSchema,
   updateSceneSchema,
+  tokenHpSchema,
   type SceneDetail,
-  type Token,
 } from '@vtt4all/shared';
 import { requireGm, requireMember, requireUser, rooms, type AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.js';
 import { newId } from '../lib/ids.js';
 import { readImageInfo } from '../lib/image-size.js';
 import type { StoredGame, StoredScene } from '../store.js';
-import { ensurePlayerTokens } from '../tokens.js';
+import { broadcastCharacterTokens, broadcastToken, ensurePlayerTokens, tokenForViewer } from '../tokens.js';
 
 type IdParams = { Params: { id: string } };
 
@@ -42,11 +42,6 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
     return { scene, game, isGm };
   }
 
-  /** Los tokens ocultos solo los recibe el GM. */
-  function emitTokenCreated(game: StoredGame, token: Token): void {
-    if (token.hidden) io.to(rooms.gm(game.id)).emit('token:created', token);
-    else io.to(rooms.game(game.id)).emit('token:created', token);
-  }
 
   // ---------- Escenas ----------
 
@@ -69,7 +64,18 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
   app.get<IdParams>('/api/scenes/:id', async (request): Promise<SceneDetail> => {
     const user = requireUser(request);
     const { scene, isGm } = loadScene(request.params.id, user.id);
-    const tokens = store.listTokens(scene.id).filter((token) => isGm || !token.hidden);
+    const tokens = store
+      .listTokens(scene.id)
+      .map((token) => {
+        // Tokens del bestiario creados antes de que existieran los PV: los toman del compendio.
+        if (!token.hp && token.creatureKey) {
+          const hitPoints = ctx.compendium.creature(token.creatureKey)?.hitPoints;
+          if (hitPoints) return store.setTokenHp(token.id, hitPoints, hitPoints);
+        }
+        return token;
+      })
+      .filter((token) => isGm || !token.hidden)
+      .map((token) => tokenForViewer(token, { isGm, userId: user.id }));
     return { ...publicScene(scene), tokens };
   });
 
@@ -153,7 +159,8 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
     }
 
     const creatureKey = isGm && !characterId ? input.creatureKey ?? null : null;
-    if (creatureKey && !ctx.compendium.creature(creatureKey)) throw badRequest('Criatura no encontrada en el compendio');
+    const creature = creatureKey ? ctx.compendium.creature(creatureKey) : undefined;
+    if (creatureKey && !creature) throw badRequest('Criatura no encontrada en el compendio');
 
     const token = store.createToken({
       sceneId: scene.id,
@@ -168,8 +175,10 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
       creatureKey,
       // Por defecto: personajes aliados, criaturas del bestiario enemigas, el resto neutral.
       disposition: (isGm ? input.disposition : undefined) ?? (characterId ? 'ally' : creatureKey ? 'enemy' : 'neutral'),
+      // Cada criatura del bestiario lleva su propia vida.
+      hpMax: creature?.hitPoints ?? null,
     });
-    emitTokenCreated(game, token);
+    broadcastToken(ctx, game.id, 'token:created', token);
     return reply.code(201).send(token);
   });
 
@@ -181,12 +190,44 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
     const changes = parse(updateTokenSchema, request.body);
     const updated = store.updateToken(token.id, changes);
 
-    io.to(rooms.gm(game.id)).emit('token:updated', updated);
-    const players = io.to(rooms.game(game.id)).except(rooms.gm(game.id));
-    if (updated.hidden && !token.hidden) players.emit('token:deleted', { tokenId: token.id, sceneId: token.sceneId });
-    else if (!updated.hidden && token.hidden) players.emit('token:created', updated);
-    else if (!updated.hidden) players.emit('token:updated', updated);
+    if (updated.hidden && !token.hidden) {
+      io.to(rooms.gm(game.id)).emit('token:updated', updated);
+      io.to(rooms.game(game.id)).except(rooms.gm(game.id)).emit('token:deleted', { tokenId: token.id, sceneId: token.sceneId });
+    } else {
+      broadcastToken(ctx, game.id, !updated.hidden && token.hidden ? 'token:created' : 'token:updated', updated);
+    }
     return updated;
+  });
+
+  /**
+   * Puntos de golpe. El GM ajusta cualquier token; el dueño de un personaje, el suyo.
+   * En los tokens de personajes se cambian los PV de la hoja.
+   */
+  app.patch<IdParams>('/api/tokens/:id/hp', async (request) => {
+    const user = requireUser(request);
+    const token = store.findToken(request.params.id);
+    if (!token) throw notFound('Token no encontrado');
+    const { isGm } = requireMember(store, token.gameId, user.id);
+    const input = parse(tokenHpSchema, request.body);
+
+    if (token.characterId) {
+      if (!isGm && token.ownerId !== user.id) throw forbidden();
+      const character = store.findCharacter(token.characterId);
+      if (!character) throw notFound('Personaje no encontrado');
+      const current = input.current ?? character.sheet.currentHp + (input.delta ?? 0);
+      store.updateCharacter(character.id, { ...character.data, currentHp: Math.max(0, Math.min(current, character.sheet.maxHp)) });
+      broadcastCharacterTokens(ctx, character.id);
+    } else {
+      if (!isGm) throw forbidden('Solo el GM puede cambiar los PV de este token');
+      const max = input.max ?? token.hp?.max;
+      if (!max) throw badRequest('Primero define los PV máximos');
+      const base = token.hp?.current ?? max;
+      const current = input.current ?? (token.hp ? base + (input.delta ?? 0) : max);
+      const updated = store.setTokenHp(token.id, Math.max(0, Math.min(current, max)), max);
+      broadcastToken(ctx, token.gameId, 'token:updated', updated);
+    }
+    const { gameId: _gameId, ...result } = store.findToken(token.id)!;
+    return tokenForViewer(result, { isGm, userId: user.id });
   });
 
   app.delete<IdParams>('/api/tokens/:id', async (request, reply) => {

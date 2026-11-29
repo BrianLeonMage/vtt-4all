@@ -82,7 +82,8 @@
         "ally": "Marcar como aliado",
         "neutral": "Marcar como neutral",
         "enemy": "Marcar como enemigo"
-      }
+      },
+      "hp": "Ajustar PV"
     },
     "addHidden": "Agregar ocultos",
     "fromBestiary": "Agregar desde el bestiario",
@@ -90,7 +91,9 @@
       "ally": "Aliado",
       "neutral": "Neutral",
       "enemy": "Enemigo"
-    }
+    },
+    "defeated": "derrotado",
+    "bloodied": "malherido"
   },
   "gm": {
     "invite": "Invitación",
@@ -348,5 +351,15 @@
     "noOptions": "No tienes conjuros de ataque. Agrégalos desde el compendio en la pestaña Conjuros de tu hoja (por ejemplo, Rayo de fuego).",
     "chatAttack": "{{attacker}} ataca a {{target}} con {{spell}}",
     "chatDamage": "Daño de {{spell}} a {{target}} {{type}}"
+  },
+  "hp": {
+    "title": "PV de {{name}}",
+    "amount": "Cantidad",
+    "damage": "Daño",
+    "heal": "Curar",
+    "noHp": "Este token no tiene PV. Defínelos abajo.",
+    "max": "PV máximos",
+    "saveMax": "Guardar máximo",
+    "setMax": "Definir PV"
   }
 }

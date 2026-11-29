@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
   computeSheet,
+  hpState,
   withDefaults,
   type CharacterDetail,
   type CharacterInput,
@@ -79,7 +80,11 @@ interface TokenRow {
   hidden: number;
   creature_key: string | null;
   disposition: TokenDisposition;
+  hp_current: number | null;
+  hp_max: number | null;
 }
+
+export type NewToken = Omit<Token, 'id' | 'hp' | 'bloodied' | 'defeated'> & { hpMax?: number | null };
 
 interface MessageRow {
   id: string;
@@ -139,7 +144,9 @@ const toScene = (row: SceneRow): StoredScene => ({
   pxPer5ft: row.px_per_5ft,
 });
 
-const toToken = (row: TokenRow): Token => ({
+const toToken = (row: TokenRow): Token => {
+  const hp = row.hp_max !== null && row.hp_max !== undefined ? { current: row.hp_current ?? row.hp_max, max: row.hp_max } : null;
+  return {
   id: row.id,
   sceneId: row.scene_id,
   characterId: row.character_id,
@@ -152,7 +159,10 @@ const toToken = (row: TokenRow): Token => ({
   hidden: row.hidden === 1,
   creatureKey: row.creature_key ?? null,
   disposition: row.disposition ?? 'neutral',
-});
+  hp,
+  ...hpState(hp),
+  };
+};
 
 const toMessage = (row: MessageRow): ChatMessage => ({
   id: row.id,
@@ -482,8 +492,19 @@ export class Store {
 
   // ---------- Tokens ----------
 
+  /** Los tokens de personajes toman los PV de la hoja. */
+  private withCharacterHp<T extends Token>(token: T): T {
+    if (!token.characterId) return token;
+    const sheet = this.findCharacter(token.characterId)?.sheet;
+    if (!sheet) return token;
+    const hp = { current: sheet.currentHp, max: sheet.maxHp };
+    return { ...token, hp, ...hpState(hp) };
+  }
+
   listTokens(sceneId: string): Token[] {
-    return this.all<TokenRow>('SELECT * FROM tokens WHERE scene_id = ? ORDER BY created_at', sceneId).map(toToken);
+    return this.all<TokenRow>('SELECT * FROM tokens WHERE scene_id = ? ORDER BY created_at', sceneId).map((row) =>
+      this.withCharacterHp(toToken(row)),
+    );
   }
 
   findToken(id: string): (Token & { gameId: string }) | undefined {
@@ -491,14 +512,27 @@ export class Store {
       'SELECT t.*, s.game_id FROM tokens t JOIN scenes s ON s.id = t.scene_id WHERE t.id = ?',
       id,
     );
-    return row && { ...toToken(row), gameId: row.game_id };
+    return row && this.withCharacterHp({ ...toToken(row), gameId: row.game_id });
   }
 
-  createToken(input: Omit<Token, 'id'>): Token {
+  /** Tokens de un personaje en todas las partidas (para avisar cuando cambian sus PV). */
+  listCharacterTokens(characterId: string): (Token & { gameId: string })[] {
+    return this.all<TokenRow & { game_id: string }>(
+      'SELECT t.*, s.game_id FROM tokens t JOIN scenes s ON s.id = t.scene_id WHERE t.character_id = ?',
+      characterId,
+    ).map((row) => this.withCharacterHp({ ...toToken(row), gameId: row.game_id }));
+  }
+
+  setTokenHp(id: string, current: number, max: number): Token {
+    this.run('UPDATE tokens SET hp_current = ?, hp_max = ? WHERE id = ?', current, max, id);
+    return this.publicToken(id);
+  }
+
+  createToken(input: NewToken): Token {
     const id = newId();
     this.run(
-      `INSERT INTO tokens (id, scene_id, character_id, owner_id, label, image, x, y, size, hidden, creature_key, disposition)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO tokens (id, scene_id, character_id, owner_id, label, image, x, y, size, hidden, creature_key, disposition, hp_current, hp_max)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.sceneId,
       input.characterId,
@@ -511,6 +545,8 @@ export class Store {
       input.hidden ? 1 : 0,
       input.creatureKey,
       input.disposition,
+      input.hpMax ?? null,
+      input.hpMax ?? null,
     );
     return this.publicToken(id);
   }

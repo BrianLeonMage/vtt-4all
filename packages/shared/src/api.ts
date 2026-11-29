@@ -138,7 +138,33 @@ export interface Token {
   hidden: boolean;
   creatureKey: string | null;
   disposition: TokenDisposition;
+  /** PV actuales y máximos. `null` si el token no tiene PV o si quien mira no puede verlos. */
+  hp: { current: number; max: number } | null;
+  /** Con la mitad de PV o menos. Lo ven todos, aunque no vean los números. */
+  bloodied: boolean;
+  /** Con 0 PV: el token se muestra en gris. */
+  defeated: boolean;
 }
+
+/** Lo que un jugador puede ver de un token que no es aliado ni suyo: sin números de PV. */
+export function redactTokenHp(token: Token): Token {
+  return token.disposition === 'ally' ? token : { ...token, hp: null };
+}
+
+/** Estado de salud a partir de los PV. */
+export function hpState(hp: { current: number; max: number } | null): { bloodied: boolean; defeated: boolean } {
+  if (!hp || hp.max <= 0) return { bloodied: false, defeated: false };
+  return { bloodied: hp.current <= hp.max / 2, defeated: hp.current <= 0 };
+}
+
+export const tokenHpSchema = z
+  .object({
+    /** Positivo cura, negativo es daño. */
+    delta: z.number().int().min(-9999).max(9999).optional(),
+    current: z.number().int().min(0).max(99999).optional(),
+    max: z.number().int().min(1).max(99999).optional(),
+  })
+  .refine((value) => value.delta !== undefined || value.current !== undefined || value.max !== undefined, 'Nada que cambiar');
 
 export interface SceneDetail extends SceneSummary {
   tokens: Token[];

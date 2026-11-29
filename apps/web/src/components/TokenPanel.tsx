@@ -67,6 +67,14 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
                   title={t(`tokens.dispositions.${token.disposition}`)}
                 />
                 {token.label}
+                {token.hp && (
+                  <small className={token.defeated ? 'error' : 'muted'}>
+                    {' '}
+                    {token.hp.current}/{token.hp.max}
+                  </small>
+                )}
+                {!token.hp && token.defeated && <small className="error"> {t('tokens.defeated')}</small>}
+                {!token.hp && !token.defeated && token.bloodied && <small className="muted"> {t('tokens.bloodied')}</small>}
                 {token.hidden && <span className="badge">{t('tokens.hidden')}</span>}
               </button>
               <div className="row">

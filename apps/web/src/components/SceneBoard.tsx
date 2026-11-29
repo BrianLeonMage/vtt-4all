@@ -268,6 +268,11 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
             if (token.id === selectedId) classes.push('token--selected');
             if (token.hidden) classes.push('token--hidden');
             if (canMove(token)) classes.push('token--movable');
+            if (token.defeated) classes.push('token--defeated');
+            // Sin números a la vista: solo se marca si está malherido.
+            else if (!token.hp && token.bloodied) classes.push('token--bloodied');
+            const hpRatio = token.hp ? Math.max(0, Math.min(1, token.hp.current / token.hp.max)) : null;
+            const hpLevel = hpRatio === null ? '' : hpRatio > 0.5 ? 'high' : hpRatio > 0.25 ? 'mid' : 'low';
             return (
               <div
                 key={token.id}
@@ -282,6 +287,19 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
                 title={token.label}
               >
                 <span className="token__initials">{token.label.slice(0, 2).toUpperCase()}</span>
+                {hpRatio !== null && (
+                  <span
+                    className="token__hp"
+                    style={{ height: Math.max(4, diameter * 0.09) }}
+                    role="meter"
+                    aria-label={t('sheet.hp')}
+                    aria-valuemin={0}
+                    aria-valuemax={token.hp!.max}
+                    aria-valuenow={token.hp!.current}
+                  >
+                    <span className={`token__hp-fill token__hp-fill--${hpLevel}`} style={{ width: `${hpRatio * 100}%` }} />
+                  </span>
+                )}
                 <span className="token__label" style={{ fontSize: Math.max(10, 12 / view.scale) }}>
                   {token.label}
                 </span>

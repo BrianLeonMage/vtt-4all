@@ -2,10 +2,12 @@ import type { FastifyInstance } from 'fastify';
 import { LIMITS, characterExtrasSchema, characterInputSchema, hpUpdateSchema } from '@vtt4all/shared';
 import { requireUser, type AppContext } from '../context.js';
 import { conflict, forbidden, notFound, parse } from '../lib/errors.js';
+import { broadcastCharacterTokens } from '../tokens.js';
 
 type IdParams = { Params: { id: string } };
 
-export function registerCharacterRoutes(app: FastifyInstance, { store }: AppContext): void {
+export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): void {
+  const { store } = ctx;
   /** El dueño puede todo; el GM de una partida donde juega el personaje puede verlo y cambiar sus PV. */
   function loadCharacter(id: string, userId: string, allowGm: boolean) {
     const character = store.findCharacter(id);
@@ -37,20 +39,25 @@ export function registerCharacterRoutes(app: FastifyInstance, { store }: AppCont
     if (!isOwner) throw forbidden();
     const input = parse(characterInputSchema, request.body);
     // El cuestionario no edita inventario, conjuros ni PV actuales: se conservan.
-    return store.updateCharacter(character.id, {
+    const updated = store.updateCharacter(character.id, {
       ...input,
       currentHp: character.data.currentHp,
       inventory: character.data.inventory,
       currency: character.data.currency,
       spells: character.data.spells,
     });
+    // Los PV máximos pueden haber cambiado.
+    broadcastCharacterTokens(ctx, character.id);
+    return updated;
   });
 
   app.patch<IdParams>('/api/characters/:id/hp', async (request) => {
     const user = requireUser(request);
     const { character } = loadCharacter(request.params.id, user.id, true);
     const { currentHp } = parse(hpUpdateSchema, request.body);
-    return store.updateCharacter(character.id, { ...character.data, currentHp: Math.min(currentHp, character.sheet.maxHp) });
+    const updated = store.updateCharacter(character.id, { ...character.data, currentHp: Math.min(currentHp, character.sheet.maxHp) });
+    broadcastCharacterTokens(ctx, character.id);
+    return updated;
   });
 
   /** Inventario, monedas y conjuros: los edita el dueño durante la partida. */

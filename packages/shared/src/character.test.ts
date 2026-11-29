@@ -8,6 +8,7 @@ import {
   type CharacterInput,
 } from './character.js';
 import { suggestClasses } from './srd.js';
+import { hpState, redactTokenHp, type Token } from './api.js';
 
 const fighter: CharacterInput = {
   name: 'Aldric',
@@ -142,5 +143,20 @@ describe('utilidades', () => {
     const suggestions = suggestClasses(['magic', 'support']);
     expect(suggestions.slice(0, 4)).toEqual(expect.arrayContaining(['bard', 'cleric', 'druid']));
     expect(suggestions).not.toContain('barbarian');
+  });
+});
+
+describe('PV de tokens', () => {
+  it('calcula malherido y derrotado', () => {
+    expect(hpState({ current: 10, max: 10 })).toEqual({ bloodied: false, defeated: false });
+    expect(hpState({ current: 5, max: 10 })).toEqual({ bloodied: true, defeated: false });
+    expect(hpState({ current: 0, max: 10 })).toEqual({ bloodied: true, defeated: true });
+    expect(hpState(null)).toEqual({ bloodied: false, defeated: false });
+  });
+
+  it('oculta los números de PV de los no aliados', () => {
+    const token = { disposition: 'enemy', hp: { current: 3, max: 10 }, bloodied: true, defeated: false } as Token;
+    expect(redactTokenHp(token)).toMatchObject({ hp: null, bloodied: true });
+    expect(redactTokenHp({ ...token, disposition: 'ally' }).hp).toEqual({ current: 3, max: 10 });
   });
 });

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { TOKEN_DISPOSITIONS, type ChatMessage, type CharacterSummary, type GameDetail, type SceneDetail, type Token } from '@vtt4all/shared';
 import { AttackModal } from '../components/AttackModal';
+import { HpModal } from '../components/HpModal';
 import { useUser } from '../auth/AuthContext';
 import { ChatPanel } from '../components/ChatPanel';
 import { GmPanel } from '../components/GmPanel';
@@ -47,6 +48,8 @@ export function GamePage() {
   const [statblockKey, setStatblockKey] = useState<string | null>(null);
   const [attackTargetId, setAttackTargetId] = useState<string | null>(null);
   const closeAttack = useCallback(() => setAttackTargetId(null), []);
+  const [hpTokenId, setHpTokenId] = useState<string | null>(null);
+  const closeHp = useCallback(() => setHpTokenId(null), []);
   const closeStatblock = useCallback(() => setStatblockKey(null), []);
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<GameSocket | null>(null);
@@ -191,6 +194,9 @@ export function GamePage() {
     // Atacar: cualquier token que no sea el propio, si juegas con un personaje.
     if (myCharacterId && menuToken.characterId !== myCharacterId) {
       menuItems.push({ label: t('tokens.menu.attack'), onSelect: () => setAttackTargetId(menuToken.id) });
+    }
+    if (isGm || (ownsToken && menuToken.characterId)) {
+      menuItems.push({ label: t('tokens.menu.hp'), onSelect: () => setHpTokenId(menuToken.id) });
     }
     if (menuToken.characterId && (isGm || ownsToken)) {
       const characterId = menuToken.characterId;
@@ -358,6 +364,9 @@ export function GamePage() {
           socket={socket}
           onClose={closeAttack}
         />
+      )}
+      {hpTokenId && scene?.tokens.some((token) => token.id === hpTokenId) && (
+        <HpModal token={scene.tokens.find((token) => token.id === hpTokenId)!} isGm={isGm} onClose={closeHp} />
       )}
       {statblockKey && <StatblockModal creatureKey={statblockKey} onClose={closeStatblock} />}
       {sheetCharacterId && <SheetModal characterId={sheetCharacterId} userId={user.id} isGm={isGm} onClose={closeSheet} />}

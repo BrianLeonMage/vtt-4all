@@ -1110,3 +1110,47 @@ button:disabled {
   flex-direction: column;
   gap: 0.1rem;
 }
+
+/* Barras de vida */
+.token__hp {
+  position: absolute;
+  top: 100%;
+  left: 6%;
+  width: 88%;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: rgba(20, 17, 13, 0.85);
+  border: 1px solid rgba(244, 234, 216, 0.5);
+  overflow: hidden;
+  pointer-events: none;
+}
+.token__hp-fill {
+  display: block;
+  height: 100%;
+  transition: width 0.25s ease;
+}
+.token__hp-fill--high {
+  background: #5fbf4f;
+}
+.token__hp-fill--mid {
+  background: #e0b040;
+}
+.token__hp-fill--low {
+  background: #e0503f;
+}
+/* La etiqueta baja un poco si hay barra. */
+.token__hp + .token__label {
+  margin-top: 14px;
+}
+.token--bloodied {
+  box-shadow: 0 0 0 4px rgba(224, 80, 63, 0.55), 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+/* Derrotado (0 PV): en gris. */
+.token--defeated {
+  filter: grayscale(1) brightness(0.75);
+  border-color: #8a8a8a;
+  opacity: 0.85;
+}
+.token--defeated .token__label {
+  text-decoration: line-through;
+}

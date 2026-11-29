@@ -103,6 +103,35 @@ describe('Store', () => {
     expect(store.findCharacter(created.id)?.sheet.spellcasting).toBeNull();
   });
 
+  it('los tokens llevan PV: propios o los de la hoja del personaje', () => {
+    const { store, gm, player } = setup();
+    const created = store.createCharacter(player.id, character);
+    const game = store.createGame(gm.id, 'Mesa');
+    const scene = store.createScene(game.id, 'Cueva');
+    const goblin = store.createToken({
+      sceneId: scene.id, characterId: null, ownerId: null, label: 'Goblin', image: null,
+      x: 0, y: 0, size: 1, hidden: false, creatureKey: null, disposition: 'enemy', hpMax: 10,
+    });
+    expect(goblin.hp).toEqual({ current: 10, max: 10 });
+    expect(store.setTokenHp(goblin.id, 5, 10)).toMatchObject({ bloodied: true, defeated: false });
+    expect(store.setTokenHp(goblin.id, 0, 10)).toMatchObject({ bloodied: true, defeated: true });
+
+    const pc = store.createToken({
+      sceneId: scene.id, characterId: created.id, ownerId: player.id, label: 'Aldric', image: null,
+      x: 0, y: 0, size: 1, hidden: false, creatureKey: null, disposition: 'ally',
+    });
+    expect(pc.hp).toEqual({ current: 12, max: 12 });
+    store.updateCharacter(created.id, { ...created.data, currentHp: 3 });
+    expect(store.listCharacterTokens(created.id)[0]?.hp).toEqual({ current: 3, max: 12 });
+
+    const prop = store.createToken({
+      sceneId: scene.id, characterId: null, ownerId: null, label: 'Barril', image: null,
+      x: 0, y: 0, size: 1, hidden: false, creatureKey: null, disposition: 'neutral',
+    });
+    expect(prop.hp).toBeNull();
+    expect(prop.defeated).toBe(false);
+  });
+
   it('borrar la escena activa la desactiva', () => {
     const { store, gm } = setup();
     const game = store.createGame(gm.id, 'Mesa');
