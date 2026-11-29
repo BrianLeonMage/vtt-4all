@@ -10,7 +10,8 @@
     "cancel": "Cancel",
     "edit": "Edit",
     "delete": "Delete",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "close": "Close"
   },
   "auth": {
     "login": "Log in",
@@ -54,7 +55,8 @@
       "chat": "Chat & dice",
       "tokens": "Tokens",
       "gm": "GM"
-    }
+    },
+    "mySheet": "My sheet"
   },
   "scene": {
     "noBackground": "Scene without a background image",
@@ -70,7 +72,11 @@
     "size": "Size",
     "add": "Add",
     "newPlaceholder": "Token name",
-    "placeMine": "Place {{name}} on the map"
+    "placeMine": "Place {{name}} on the map",
+    "menu": {
+      "sheet": "View character sheet",
+      "remove": "Remove from map"
+    }
   },
   "gm": {
     "invite": "Invite",
@@ -119,7 +125,43 @@
     "hitDie": "Hit die",
     "damage": "Remove 1 HP",
     "heal": "Add 1 HP",
-    "confirmDelete": "Delete {{name}}? This can't be undone."
+    "confirmDelete": "Delete {{name}}? This can't be undone.",
+    "tabs": {
+      "sheet": "Character sheet",
+      "inventory": "Inventory",
+      "spells": "Spells"
+    },
+    "currency": "Coins",
+    "coins": {
+      "cp": "CP",
+      "sp": "SP",
+      "ep": "EP",
+      "gp": "GP",
+      "pp": "PP"
+    },
+    "items": "Items",
+    "load": "Load: {{weight}} / {{capacity}} lb",
+    "equipped": "Equipped",
+    "itemName": "Item name",
+    "qty": "Qty",
+    "lb": "lb",
+    "noItems": "The inventory is empty.",
+    "newItem": "New item",
+    "add": "Add",
+    "cantrips": "Cantrips",
+    "spellLevel": "Level {{level}}",
+    "castingAbility": "Spellcasting ability",
+    "spellSaveDc": "Spell save DC",
+    "spellAttack": "Spell attack",
+    "noSpellcasting": "This class doesn't cast spells at level 1, but you can note those from your feat or items.",
+    "prepared": "Prepared",
+    "noNotes": "No description.",
+    "noSpells": "No spells yet.",
+    "addSpell": "Add spell",
+    "spellName": "Spell name",
+    "level": "Level",
+    "school": "School",
+    "spellNotes": "Description, range, duration…"
   },
   "wizard": {
     "title": "New character",

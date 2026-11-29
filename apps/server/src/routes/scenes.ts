@@ -15,6 +15,7 @@ import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.
 import { newId } from '../lib/ids.js';
 import { readImageInfo } from '../lib/image-size.js';
 import type { StoredGame, StoredScene } from '../store.js';
+import { ensurePlayerTokens } from '../tokens.js';
 
 type IdParams = { Params: { id: string } };
 
@@ -26,7 +27,8 @@ const updateTokenSchema = z.object({
   hidden: z.boolean().optional(),
 });
 
-export function registerSceneRoutes(app: FastifyInstance, { store, io, config }: AppContext): void {
+export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void {
+  const { store, io, config } = ctx;
   const publicScene = ({ gameId: _gameId, ...scene }: StoredScene) => scene;
 
   function loadScene(sceneId: string, userId: string): { scene: StoredScene; game: StoredGame; isGm: boolean } {
@@ -56,6 +58,7 @@ export function registerSceneRoutes(app: FastifyInstance, { store, io, config }:
     const scene = store.createScene(game.id, name);
     if (!game.activeSceneId) {
       store.setActiveScene(game.id, scene.id);
+      ensurePlayerTokens(ctx, game.id, scene.id);
       io.to(rooms.game(game.id)).emit('scene:activated', { sceneId: scene.id });
     }
     return reply.code(201).send(publicScene(scene));
@@ -82,6 +85,7 @@ export function registerSceneRoutes(app: FastifyInstance, { store, io, config }:
     const { scene, isGm } = loadScene(request.params.id, user.id);
     if (!isGm) throw forbidden();
     store.setActiveScene(scene.gameId, scene.id);
+    ensurePlayerTokens(ctx, scene.gameId, scene.id);
     io.to(rooms.game(scene.gameId)).emit('scene:activated', { sceneId: scene.id });
     return { ok: true };
   });

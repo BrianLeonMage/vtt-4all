@@ -17,7 +17,12 @@ Flujo completo: me registro → creo un personaje → creo una partida → mi am
 | 9 | Escena: imagen de fondo, tokens libres, lista de tokens activos, máx. 10 escenas | ✅ (UI provisional hasta el diseño) |
 | 10 | Termux: script de instalación y prueba en un celular real | 🟡 script inicial |
 
-Fuera del MVP: editor de escenas completo, dados 3D, subir de nivel, combate, homebrew e IA.
+También en el MVP:
+- Token automático para cada jugador con personaje, en la escena activa. Solo lo mueven él y el GM.
+- Menú contextual del token (clic derecho o mantener presionado) para abrir la hoja.
+- Hoja con pestañas: hoja de personaje, inventario (objetos, peso y monedas) y conjuros (anotados a mano, con CD y ataque calculados).
+
+Fuera del MVP: editor de escenas completo, dados 3D, subir de nivel, combate, homebrew, catálogo de conjuros de Open5e e IA.
 
 ## Después del MVP
 

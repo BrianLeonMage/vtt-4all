@@ -8,11 +8,13 @@ import {
 } from '@vtt4all/shared';
 import { requireGm, requireMember, requireUser, rooms, type AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.js';
+import { ensurePlayerTokens, removeTokens } from '../tokens.js';
 
 type GameParams = { Params: { id: string } };
 type MemberParams = { Params: { id: string; userId: string } };
 
-export function registerGameRoutes(app: FastifyInstance, { store, io }: AppContext): void {
+export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void {
+  const { store, io } = ctx;
   function assertOwnCharacter(characterId: string | null | undefined, userId: string): void {
     if (!characterId) return;
     const character = store.findCharacter(characterId);
@@ -51,6 +53,7 @@ export function registerGameRoutes(app: FastifyInstance, { store, io }: AppConte
       store.addPlayer(game.id, user.id, characterId ?? null);
     });
     broadcastMembers(game.id);
+    ensurePlayerTokens(ctx, game.id);
     return { id: game.id };
   });
 
@@ -78,8 +81,14 @@ export function registerGameRoutes(app: FastifyInstance, { store, io }: AppConte
     if (isGm) throw badRequest('El GM no usa un personaje propio');
     const { characterId } = parse(setMemberCharacterSchema, request.body);
     assertOwnCharacter(characterId, user.id);
-    store.setMemberCharacter(request.params.id, user.id, characterId);
-    broadcastMembers(request.params.id);
+    const gameId = request.params.id;
+    const previous = store.listMembers(gameId).find((member) => member.userId === user.id)?.characterId;
+    if (previous && previous !== characterId) {
+      removeTokens(ctx, gameId, store.deleteCharacterTokensInGame(gameId, previous));
+    }
+    store.setMemberCharacter(gameId, user.id, characterId);
+    broadcastMembers(gameId);
+    ensurePlayerTokens(ctx, gameId);
     return { ok: true };
   });
 
@@ -97,6 +106,7 @@ export function registerGameRoutes(app: FastifyInstance, { store, io }: AppConte
     if (target === game.gmId) throw badRequest('El GM no puede salir de su partida; bórrala si ya no la necesitas');
     if (!isGm && target !== user.id) throw forbidden();
     store.removeMember(game.id, target);
+    removeTokens(ctx, game.id, store.deleteOwnerTokensInGame(game.id, target));
     // Primero avisamos (así el expulsado se entera), luego lo sacamos de las salas.
     broadcastMembers(game.id);
     io.in(rooms.member(game.id, target)).socketsLeave([rooms.game(game.id), rooms.member(game.id, target)]);

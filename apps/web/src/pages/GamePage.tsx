@@ -7,6 +7,8 @@ import { ChatPanel } from '../components/ChatPanel';
 import { GmPanel } from '../components/GmPanel';
 import { ErrorText, Layout } from '../components/Layout';
 import { SceneBoard } from '../components/SceneBoard';
+import { SheetModal } from '../components/SheetModal';
+import { TokenMenu, type MenuItem } from '../components/TokenMenu';
 import { TokenPanel } from '../components/TokenPanel';
 import { api, ApiError, errorMessage } from '../lib/api';
 import { connectSocket, type GameSocket } from '../lib/socket';
@@ -34,6 +36,10 @@ export function GamePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
   const [connected, setConnected] = useState(false);
+  const [menu, setMenu] = useState<{ tokenId: string; x: number; y: number } | null>(null);
+  const [sheetCharacterId, setSheetCharacterId] = useState<string | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const closeSheet = useCallback(() => setSheetCharacterId(null), []);
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<GameSocket | null>(null);
 
@@ -165,6 +171,33 @@ export function GamePage() {
         }
       : null;
 
+  const menuToken = menu ? scene?.tokens.find((token) => token.id === menu.tokenId) : undefined;
+  const menuItems: MenuItem[] = [];
+  if (menuToken) {
+    const ownsToken = menuToken.ownerId === user.id;
+    if (menuToken.characterId && (isGm || ownsToken)) {
+      const characterId = menuToken.characterId;
+      menuItems.push({ label: t('tokens.menu.sheet'), onSelect: () => setSheetCharacterId(characterId) });
+    }
+    if (isGm) {
+      menuItems.push({
+        label: menuToken.hidden ? t('tokens.show') : t('tokens.hide'),
+        onSelect: () =>
+          void api(`/api/tokens/${menuToken.id}`, { method: 'PATCH', body: { hidden: !menuToken.hidden } }).catch((err: unknown) =>
+            setError(errorMessage(err)),
+          ),
+      });
+    }
+    if (isGm || ownsToken) {
+      menuItems.push({
+        label: t('tokens.menu.remove'),
+        danger: true,
+        onSelect: () =>
+          void api(`/api/tokens/${menuToken.id}`, { method: 'DELETE' }).catch((err: unknown) => setError(errorMessage(err))),
+      });
+    }
+  }
+
   return (
     <Layout wide>
       <div className="game">
@@ -178,6 +211,11 @@ export function GamePage() {
           <div className="row">
             <span className={connected ? 'dot dot--ok' : 'dot dot--off'} title={connected ? t('game.online') : t('game.offline')} />
             {scene && <span className="muted">{scene.name}</span>}
+            {!isGm && myCharacterId && (
+              <button type="button" className="button--small button--ghost" onClick={() => setSheetCharacterId(myCharacterId)}>
+                {t('game.mySheet')}
+              </button>
+            )}
           </div>
         </header>
         <ErrorText error={error} />
@@ -216,6 +254,11 @@ export function GamePage() {
                 onSelect={setSelectedId}
                 onMoving={(tokenId, x, y) => socket?.emit('token:moving', { tokenId, x, y })}
                 onMoved={moveToken}
+                onTokenMenu={(tokenId, x, y) => {
+                  const token = scene.tokens.find((candidate) => candidate.id === tokenId);
+                  // Los jugadores solo tienen menú en su propio token.
+                  if (token && (isGm || token.ownerId === user.id)) setMenu({ tokenId, x, y });
+                }}
               />
             ) : (
               <div className="board board--empty">
@@ -276,6 +319,11 @@ export function GamePage() {
           </aside>
         </div>
       </div>
+
+      {menu && menuToken && menuItems.length > 0 && (
+        <TokenMenu x={menu.x} y={menu.y} title={menuToken.label} items={menuItems} onClose={closeMenu} />
+      )}
+      {sheetCharacterId && <SheetModal characterId={sheetCharacterId} userId={user.id} isGm={isGm} onClose={closeSheet} />}
     </Layout>
   );
 }

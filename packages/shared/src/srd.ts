@@ -60,6 +60,8 @@ export interface ClassData {
   /** `null` significa "cualquier habilidad". */
   skillOptions: SkillId[] | null;
   styles: PlayStyle[];
+  /** Característica para lanzar conjuros, si la clase los lanza desde nivel 1 o 2. */
+  spellcasting?: AbilityKey;
 }
 
 export const CLASSES = {
@@ -80,6 +82,7 @@ export const CLASSES = {
     skillChoices: 3,
     skillOptions: null,
     styles: ['magic', 'support'],
+    spellcasting: 'cha',
   },
   cleric: {
     name: { es: 'Clérigo', en: 'Cleric' },
@@ -89,6 +92,7 @@ export const CLASSES = {
     skillChoices: 2,
     skillOptions: ['history', 'insight', 'medicine', 'persuasion', 'religion'],
     styles: ['support', 'magic'],
+    spellcasting: 'wis',
   },
   druid: {
     name: { es: 'Druida', en: 'Druid' },
@@ -98,6 +102,7 @@ export const CLASSES = {
     skillChoices: 2,
     skillOptions: ['arcana', 'animalHandling', 'insight', 'medicine', 'nature', 'perception', 'religion', 'survival'],
     styles: ['magic', 'support'],
+    spellcasting: 'wis',
   },
   fighter: {
     name: { es: 'Guerrero', en: 'Fighter' },
@@ -128,6 +133,7 @@ export const CLASSES = {
     skillChoices: 2,
     skillOptions: ['athletics', 'insight', 'intimidation', 'medicine', 'persuasion', 'religion'],
     styles: ['melee', 'support'],
+    spellcasting: 'cha',
   },
   ranger: {
     name: { es: 'Explorador', en: 'Ranger' },
@@ -140,6 +146,7 @@ export const CLASSES = {
       'nature', 'perception', 'stealth', 'survival',
     ],
     styles: ['ranged', 'stealth'],
+    spellcasting: 'wis',
   },
   rogue: {
     name: { es: 'Pícaro', en: 'Rogue' },
@@ -161,6 +168,7 @@ export const CLASSES = {
     skillChoices: 2,
     skillOptions: ['arcana', 'deception', 'insight', 'intimidation', 'persuasion', 'religion'],
     styles: ['magic'],
+    spellcasting: 'cha',
   },
   warlock: {
     name: { es: 'Brujo', en: 'Warlock' },
@@ -170,6 +178,7 @@ export const CLASSES = {
     skillChoices: 2,
     skillOptions: ['arcana', 'deception', 'history', 'intimidation', 'investigation', 'nature', 'religion'],
     styles: ['magic', 'ranged'],
+    spellcasting: 'cha',
   },
   wizard: {
     name: { es: 'Mago', en: 'Wizard' },
@@ -179,6 +188,7 @@ export const CLASSES = {
     skillChoices: 2,
     skillOptions: ['arcana', 'history', 'insight', 'investigation', 'medicine', 'nature', 'religion'],
     styles: ['magic'],
+    spellcasting: 'int',
   },
 } as const satisfies Record<string, ClassData>;
 
@@ -243,6 +253,20 @@ export const BACKGROUNDS = {
 
 export type BackgroundId = keyof typeof BACKGROUNDS;
 export const BACKGROUND_IDS = Object.keys(BACKGROUNDS) as BackgroundId[];
+
+export const SPELL_SCHOOLS = {
+  abjuration: { es: 'Abjuración', en: 'Abjuration' },
+  conjuration: { es: 'Conjuración', en: 'Conjuration' },
+  divination: { es: 'Adivinación', en: 'Divination' },
+  enchantment: { es: 'Encantamiento', en: 'Enchantment' },
+  evocation: { es: 'Evocación', en: 'Evocation' },
+  illusion: { es: 'Ilusión', en: 'Illusion' },
+  necromancy: { es: 'Nigromancia', en: 'Necromancy' },
+  transmutation: { es: 'Transmutación', en: 'Transmutation' },
+} as const satisfies Record<string, Localized>;
+
+export type SpellSchool = keyof typeof SPELL_SCHOOLS;
+export const SPELL_SCHOOL_IDS = Object.keys(SPELL_SCHOOLS) as SpellSchool[];
 
 /** Conjunto estándar de puntuaciones. */
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8] as const;

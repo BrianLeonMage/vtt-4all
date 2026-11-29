@@ -10,7 +10,8 @@
     "cancel": "Cancelar",
     "edit": "Editar",
     "delete": "Borrar",
-    "saving": "Guardando…"
+    "saving": "Guardando…",
+    "close": "Cerrar"
   },
   "auth": {
     "login": "Iniciar sesión",
@@ -54,7 +55,8 @@
       "chat": "Chat y dados",
       "tokens": "Tokens",
       "gm": "GM"
-    }
+    },
+    "mySheet": "Mi hoja"
   },
   "scene": {
     "noBackground": "Escena sin imagen de fondo",
@@ -70,7 +72,11 @@
     "size": "Tamaño",
     "add": "Agregar",
     "newPlaceholder": "Nombre del token",
-    "placeMine": "Colocar a {{name}} en el mapa"
+    "placeMine": "Colocar a {{name}} en el mapa",
+    "menu": {
+      "sheet": "Ver hoja de personaje",
+      "remove": "Quitar del mapa"
+    }
   },
   "gm": {
     "invite": "Invitación",
@@ -119,7 +125,43 @@
     "hitDie": "Dado de golpe",
     "damage": "Quitar 1 PV",
     "heal": "Sumar 1 PV",
-    "confirmDelete": "¿Borrar a {{name}}? No se puede deshacer."
+    "confirmDelete": "¿Borrar a {{name}}? No se puede deshacer.",
+    "tabs": {
+      "sheet": "Hoja de personaje",
+      "inventory": "Inventario",
+      "spells": "Conjuros"
+    },
+    "currency": "Monedas",
+    "coins": {
+      "cp": "PC",
+      "sp": "PP",
+      "ep": "PE",
+      "gp": "PO",
+      "pp": "PPT"
+    },
+    "items": "Objetos",
+    "load": "Carga: {{weight}} / {{capacity}} lb",
+    "equipped": "Equipado",
+    "itemName": "Nombre del objeto",
+    "qty": "Cant.",
+    "lb": "lb",
+    "noItems": "El inventario está vacío.",
+    "newItem": "Nuevo objeto",
+    "add": "Agregar",
+    "cantrips": "Trucos",
+    "spellLevel": "Nivel {{level}}",
+    "castingAbility": "Aptitud mágica",
+    "spellSaveDc": "CD de salvación",
+    "spellAttack": "Ataque de conjuro",
+    "noSpellcasting": "Esta clase no lanza conjuros a nivel 1, pero puedes anotar los de tu dote u objetos.",
+    "prepared": "Preparado",
+    "noNotes": "Sin descripción.",
+    "noSpells": "Todavía no hay conjuros.",
+    "addSpell": "Agregar conjuro",
+    "spellName": "Nombre del conjuro",
+    "level": "Nivel",
+    "school": "Escuela",
+    "spellNotes": "Descripción, alcance, duración…"
   },
   "wizard": {
     "title": "Nuevo personaje",

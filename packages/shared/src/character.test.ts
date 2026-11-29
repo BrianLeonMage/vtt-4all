@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { characterInputSchema, computeSheet, formatModifier, type CharacterInput } from './character.js';
+import {
+  characterExtrasSchema,
+  characterInputSchema,
+  computeSheet,
+  formatModifier,
+  withDefaults,
+  type CharacterInput,
+} from './character.js';
 import { suggestClasses } from './srd.js';
 
 const fighter: CharacterInput = {
@@ -13,6 +20,9 @@ const fighter: CharacterInput = {
   backgroundBonus: { mode: '2-1', plus2: 'str', plus1: 'con' },
   classSkills: ['perception', 'survival'],
   notes: '',
+  inventory: [],
+  currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
+  spells: [],
 };
 
 describe('characterInputSchema', () => {
@@ -75,6 +85,49 @@ describe('computeSheet', () => {
   it('con +1/+1/+1 sube las tres características del trasfondo', () => {
     const balanced = computeSheet({ ...fighter, backgroundBonus: { mode: '1-1-1' } });
     expect([balanced.scores.str, balanced.scores.dex, balanced.scores.con]).toEqual([16, 14, 15]);
+  });
+});
+
+describe('inventario y conjuros', () => {
+  it('un guerrero no lanza conjuros; un mago sí', () => {
+    expect(computeSheet(fighter).spellcasting).toBeNull();
+    const wizard = computeSheet({
+      ...fighter,
+      classId: 'wizard',
+      backgroundId: 'sage',
+      baseScores: { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 },
+      backgroundBonus: { mode: '2-1', plus2: 'int', plus1: 'con' },
+      classSkills: ['investigation', 'insight'],
+    });
+    // INT 17 → +3; CD = 8 + 2 + 3; ataque = 2 + 3
+    expect(wizard.spellcasting).toEqual({ ability: 'int', saveDc: 13, attackBonus: 5 });
+  });
+
+  it('suma el peso del inventario y calcula la capacidad de carga', () => {
+    const sheet = computeSheet({
+      ...fighter,
+      inventory: [
+        { id: 'a', name: 'Cuerda', quantity: 2, weight: 5, equipped: false, notes: '' },
+        { id: 'b', name: 'Espada larga', quantity: 1, weight: 3, equipped: true, notes: '' },
+      ],
+    });
+    expect(sheet.carriedWeight).toBe(13);
+    expect(sheet.carryingCapacity).toBe(17 * 15);
+  });
+
+  it('completa los campos que faltan en personajes antiguos', () => {
+    const { inventory: _i, currency: _c, spells: _s, ...old } = fighter;
+    const filled = withDefaults(old);
+    expect(filled.inventory).toEqual([]);
+    expect(filled.currency.gp).toBe(0);
+    expect(characterInputSchema.safeParse(filled).success).toBe(true);
+  });
+
+  it('valida conjuros e inventario', () => {
+    expect(characterExtrasSchema.safeParse({ spells: [{ id: 'x', name: 'Bola de fuego', level: 3, school: 'evocation' }] }).success).toBe(true);
+    expect(characterExtrasSchema.safeParse({ spells: [{ id: 'x', name: 'Raro', level: 10 }] }).success).toBe(false);
+    expect(characterExtrasSchema.safeParse({ inventory: [{ id: 'y', name: '', quantity: 1 }] }).success).toBe(false);
+    expect(characterExtrasSchema.safeParse({ currency: { gp: -1 } }).success).toBe(false);
   });
 });
 

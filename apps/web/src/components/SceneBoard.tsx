@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SceneSummary, Token } from '@vtt4all/shared';
 
@@ -12,6 +19,8 @@ interface Props {
   onMoving: (tokenId: string, x: number, y: number) => void;
   /** Al soltar. */
   onMoved: (tokenId: string, x: number, y: number) => void;
+  /** Clic derecho, o mantener presionado en pantallas táctiles. Coordenadas de pantalla. */
+  onTokenMenu: (tokenId: string, clientX: number, clientY: number) => void;
 }
 
 interface View {
@@ -25,6 +34,8 @@ const DEFAULT_HEIGHT = 1200;
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 6;
 const MOVE_THROTTLE_MS = 50;
+const LONG_PRESS_MS = 550;
+const LONG_PRESS_TOLERANCE_PX = 8;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -33,7 +44,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * Arrastrar el fondo mueve la vista; la rueda o el gesto de pellizco hacen zoom.
  * Funciona con ratón, lápiz y pantallas táctiles (Pointer Events).
  */
-export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMoving, onMoved }: Props) {
+export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMoving, onMoved, onTokenMenu }: Props) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
@@ -45,6 +56,15 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
   const panRef = useRef<{ startX: number; startY: number; viewX: number; viewY: number; moved: boolean } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef<{ distance: number; scale: number } | null>(null);
+  const longPressRef = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const lastPointerType = useRef<string>('mouse');
+
+  const cancelLongPress = () => {
+    if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
+    longPressRef.current = null;
+  };
+
+  useEffect(() => cancelLongPress, []);
 
   const width = scene.width ?? DEFAULT_WIDTH;
   const height = scene.height ?? DEFAULT_HEIGHT;
@@ -90,6 +110,9 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    lastPointerType.current = event.pointerType;
+    // Con ratón, solo el botón principal arrastra; el derecho abre el menú (onContextMenu).
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     containerRef.current?.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
@@ -97,6 +120,7 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
       pinchRef.current = { distance: Math.hypot(a.x - b.x, a.y - b.y), scale: viewRef.current.scale };
+      cancelLongPress();
       draggingRef.current = null;
       setDragging(null);
       panRef.current = null;
@@ -107,6 +131,22 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
     const token = tokenId ? tokens.find((candidate) => candidate.id === tokenId) : undefined;
     if (token) {
       onSelect(token.id);
+      // En pantallas táctiles, mantener presionado abre el menú del token.
+      if (event.pointerType !== 'mouse') {
+        const { clientX, clientY } = event;
+        cancelLongPress();
+        longPressRef.current = {
+          x: clientX,
+          y: clientY,
+          timer: window.setTimeout(() => {
+            longPressRef.current = null;
+            draggingRef.current = null;
+            setDragging(null);
+            pointers.current.clear();
+            onTokenMenu(token.id, clientX, clientY);
+          }, LONG_PRESS_MS),
+        };
+      }
       if (canMove(token)) {
         const point = toScene(event.clientX, event.clientY);
         draggingRef.current = { id: token.id, dx: point.x - token.x, dy: point.y - token.y, lastSent: 0, x: token.x, y: token.y };
@@ -127,6 +167,9 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     if (!pointers.current.has(event.pointerId)) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    const press = longPressRef.current;
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > LONG_PRESS_TOLERANCE_PX) cancelLongPress();
 
     if (pinchRef.current && pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
@@ -161,6 +204,7 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    cancelLongPress();
     pointers.current.delete(event.pointerId);
     if (pointers.current.size < 2) pinchRef.current = null;
 
@@ -180,6 +224,17 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
     }
   }
 
+  function handleContextMenu(event: ReactMouseEvent<HTMLDivElement>) {
+    event.preventDefault();
+    // En táctil lo maneja la pulsación larga (algunos navegadores también disparan este evento).
+    if (lastPointerType.current !== 'mouse') return;
+    const tokenId = (event.target as HTMLElement).closest<HTMLElement>('[data-token-id]')?.dataset.tokenId;
+    if (tokenId) {
+      onSelect(tokenId);
+      onTokenMenu(tokenId, event.clientX, event.clientY);
+    }
+  }
+
   const zoomCenter = (factor: number) => {
     const rect = containerRef.current?.getBoundingClientRect();
     if (rect) zoomAt(factor, rect.width / 2, rect.height / 2);
@@ -194,6 +249,7 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onContextMenu={handleContextMenu}
       >
         <div
           className="board__layer"

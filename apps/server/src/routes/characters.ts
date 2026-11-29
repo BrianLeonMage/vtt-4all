@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { LIMITS, characterInputSchema, hpUpdateSchema } from '@vtt4all/shared';
+import { LIMITS, characterExtrasSchema, characterInputSchema, hpUpdateSchema } from '@vtt4all/shared';
 import { requireUser, type AppContext } from '../context.js';
 import { conflict, forbidden, notFound, parse } from '../lib/errors.js';
 
@@ -33,9 +33,17 @@ export function registerCharacterRoutes(app: FastifyInstance, { store }: AppCont
 
   app.put<IdParams>('/api/characters/:id', async (request) => {
     const user = requireUser(request);
-    const { isOwner } = loadCharacter(request.params.id, user.id, false);
+    const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
     if (!isOwner) throw forbidden();
-    return store.updateCharacter(request.params.id, parse(characterInputSchema, request.body));
+    const input = parse(characterInputSchema, request.body);
+    // El cuestionario no edita inventario, conjuros ni PV actuales: se conservan.
+    return store.updateCharacter(character.id, {
+      ...input,
+      currentHp: character.data.currentHp,
+      inventory: character.data.inventory,
+      currency: character.data.currency,
+      spells: character.data.spells,
+    });
   });
 
   app.patch<IdParams>('/api/characters/:id/hp', async (request) => {
@@ -43,6 +51,20 @@ export function registerCharacterRoutes(app: FastifyInstance, { store }: AppCont
     const { character } = loadCharacter(request.params.id, user.id, true);
     const { currentHp } = parse(hpUpdateSchema, request.body);
     return store.updateCharacter(character.id, { ...character.data, currentHp: Math.min(currentHp, character.sheet.maxHp) });
+  });
+
+  /** Inventario, monedas y conjuros: los edita el dueño durante la partida. */
+  app.patch<IdParams>('/api/characters/:id/extras', async (request) => {
+    const user = requireUser(request);
+    const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
+    if (!isOwner) throw forbidden();
+    const extras = parse(characterExtrasSchema, request.body);
+    return store.updateCharacter(character.id, {
+      ...character.data,
+      ...(extras.inventory && { inventory: extras.inventory }),
+      ...(extras.currency && { currency: extras.currency }),
+      ...(extras.spells && { spells: extras.spells }),
+    });
   });
 
   app.delete<IdParams>('/api/characters/:id', async (request, reply) => {

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
   computeSheet,
+  withDefaults,
   type CharacterDetail,
   type CharacterInput,
   type CharacterSummary,
@@ -274,7 +275,7 @@ export class Store {
   findCharacter(id: string): CharacterDetail | undefined {
     const row = this.get<CharacterRow>('SELECT * FROM characters WHERE id = ?', id);
     if (!row) return undefined;
-    const data = JSON.parse(row.data) as CharacterInput;
+    const data = withDefaults(JSON.parse(row.data) as CharacterInput);
     return {
       id: row.id,
       ownerId: row.owner_id,
@@ -522,6 +523,26 @@ export class Store {
 
   deleteToken(id: string): void {
     this.run('DELETE FROM tokens WHERE id = ?', id);
+  }
+
+  /** Borra los tokens de un personaje en todas las escenas de una partida. Devuelve lo borrado. */
+  deleteCharacterTokensInGame(gameId: string, characterId: string): { tokenId: string; sceneId: string }[] {
+    return this.deleteTokensWhere(gameId, 't.character_id = ?', characterId);
+  }
+
+  /** Borra los tokens de un jugador en todas las escenas de una partida. Devuelve lo borrado. */
+  deleteOwnerTokensInGame(gameId: string, ownerId: string): { tokenId: string; sceneId: string }[] {
+    return this.deleteTokensWhere(gameId, 't.owner_id = ?', ownerId);
+  }
+
+  private deleteTokensWhere(gameId: string, condition: string, value: string): { tokenId: string; sceneId: string }[] {
+    const rows = this.all<{ id: string; scene_id: string }>(
+      `SELECT t.id, t.scene_id FROM tokens t JOIN scenes s ON s.id = t.scene_id WHERE s.game_id = ? AND ${condition}`,
+      gameId,
+      value,
+    );
+    for (const row of rows) this.deleteToken(row.id);
+    return rows.map((row) => ({ tokenId: row.id, sceneId: row.scene_id }));
   }
 
   // ---------- Mensajes ----------

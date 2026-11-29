@@ -10,8 +10,11 @@ import {
   SKILL_IDS,
   SPECIES,
   SPECIES_IDS,
+  SPELL_SCHOOL_IDS,
   STANDARD_ARRAY,
   type BackgroundId,
+  type ClassData,
+  type SpellSchool,
   type ClassId,
   type SkillId,
   type SpeciesId,
@@ -37,6 +40,45 @@ export const backgroundBonusSchema = z.discriminatedUnion('mode', [
 ]);
 export type BackgroundBonus = z.infer<typeof backgroundBonusSchema>;
 
+// ---------- Inventario y conjuros ----------
+
+const entryId = z.string().min(1).max(40);
+
+export const inventoryItemSchema = z.object({
+  id: entryId,
+  name: z.string().trim().min(1).max(80),
+  quantity: z.number().int().min(0).max(9999).default(1),
+  /** Peso unitario en libras. */
+  weight: z.number().min(0).max(9999).default(0),
+  equipped: z.boolean().default(false),
+  notes: z.string().max(1000).default(''),
+});
+export type InventoryItem = z.infer<typeof inventoryItemSchema>;
+
+const coins = z.number().int().min(0).max(9_999_999).default(0);
+export const currencySchema = z.object({ cp: coins, sp: coins, ep: coins, gp: coins, pp: coins });
+export type Currency = z.infer<typeof currencySchema>;
+export const EMPTY_CURRENCY: Currency = { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
+
+export const spellEntrySchema = z.object({
+  id: entryId,
+  name: z.string().trim().min(1).max(80),
+  /** 0 = truco. */
+  level: z.number().int().min(0).max(9),
+  school: z.enum(SPELL_SCHOOL_IDS as [SpellSchool, ...SpellSchool[]]).nullable().default(null),
+  prepared: z.boolean().default(false),
+  notes: z.string().max(2000).default(''),
+});
+export type SpellEntry = z.infer<typeof spellEntrySchema>;
+
+/** Partes de la hoja que el jugador edita durante la partida, sin pasar por el cuestionario. */
+export const characterExtrasSchema = z.object({
+  inventory: z.array(inventoryItemSchema).max(200).optional(),
+  currency: currencySchema.optional(),
+  spells: z.array(spellEntrySchema).max(300).optional(),
+});
+export type CharacterExtras = z.infer<typeof characterExtrasSchema>;
+
 /** Lo que el jugador elige en el cuestionario. Es lo que se guarda en `characters.data`. */
 export const characterInputSchema = z
   .object({
@@ -52,6 +94,9 @@ export const characterInputSchema = z
     notes: z.string().max(4000).default(''),
     /** PV actuales; si falta, se usa el máximo. */
     currentHp: z.number().int().min(0).optional(),
+    inventory: z.array(inventoryItemSchema).max(200).default([]),
+    currency: currencySchema.default(EMPTY_CURRENCY),
+    spells: z.array(spellEntrySchema).max(300).default([]),
   })
   .superRefine((input, ctx) => {
     for (const issue of characterRuleIssues(input)) {
@@ -67,7 +112,9 @@ export interface RuleIssue {
 }
 
 /** Reglas de creación de nivel 1. Se usan en el servidor (validación) y en el cuestionario (avisos). */
-export function characterRuleIssues(input: Omit<CharacterInput, 'notes' | 'currentHp'>): RuleIssue[] {
+export function characterRuleIssues(
+  input: Omit<CharacterInput, 'notes' | 'currentHp' | 'inventory' | 'currency' | 'spells'>,
+): RuleIssue[] {
   const issues: RuleIssue[] = [];
   const species = SPECIES[input.speciesId];
   const cls = CLASSES[input.classId];
@@ -128,6 +175,21 @@ export interface ComputedSheet {
   speed: number;
   passivePerception: number;
   hitDie: number;
+  /** Capacidad de carga en libras (Fuerza × 15). */
+  carryingCapacity: number;
+  /** Peso total del inventario en libras. */
+  carriedWeight: number;
+  spellcasting: { ability: AbilityKey; saveDc: number; attackBonus: number } | null;
+}
+
+/** Completa los campos que agregaron versiones más nuevas, para personajes guardados antes. */
+export function withDefaults(data: Omit<CharacterInput, 'inventory' | 'currency' | 'spells'> & Partial<CharacterInput>): CharacterInput {
+  return {
+    ...data,
+    inventory: data.inventory ?? [],
+    currency: { ...EMPTY_CURRENCY, ...data.currency },
+    spells: data.spells ?? [],
+  };
 }
 
 /** Calcula la hoja de nivel 1 a partir de lo elegido en el cuestionario. */
@@ -165,6 +227,8 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
   ) as ComputedSheet['skills'];
 
   const maxHp = Math.max(1, cls.hitDie + modifiers.con);
+  const castingAbility = (cls as ClassData).spellcasting;
+  const carriedWeight = (input.inventory ?? []).reduce((sum, item) => sum + item.weight * item.quantity, 0);
 
   return {
     level,
@@ -181,6 +245,15 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
     speed: SPECIES[input.speciesId].speed,
     passivePerception: 10 + skills.perception.bonus,
     hitDie: cls.hitDie,
+    carryingCapacity: scores.str * 15,
+    carriedWeight: Math.round(carriedWeight * 100) / 100,
+    spellcasting: castingAbility
+      ? {
+          ability: castingAbility,
+          saveDc: 8 + pb + modifiers[castingAbility],
+          attackBonus: pb + modifiers[castingAbility],
+        }
+      : null,
   };
 }
 

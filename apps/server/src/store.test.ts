@@ -23,6 +23,9 @@ const character: CharacterInput = {
   backgroundBonus: { mode: '2-1', plus2: 'str', plus1: 'con' },
   classSkills: ['perception', 'survival'],
   notes: '',
+  inventory: [],
+  currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
+  spells: [],
 };
 
 describe('Store', () => {
@@ -75,6 +78,29 @@ describe('Store', () => {
     store.addMessage({ gameId: game.id, userId: gm.id, kind: 'text', body: 'secreto', roll: null, whisperTo: gm.id });
     expect(store.recentMessages(game.id, player.id, false).map((m) => m.body)).toEqual(['hola']);
     expect(store.recentMessages(game.id, gm.id, true).map((m) => m.body)).toEqual(['hola', 'secreto']);
+  });
+
+  it('borra los tokens de un personaje o de un jugador en toda la partida', () => {
+    const { store, gm, player } = setup();
+    const created = store.createCharacter(player.id, character);
+    const game = store.createGame(gm.id, 'Mesa');
+    const [a, b] = [store.createScene(game.id, 'A'), store.createScene(game.id, 'B')];
+    for (const scene of [a, b]) {
+      store.createToken({ sceneId: scene.id, characterId: created.id, ownerId: player.id, label: 'Aldric', image: null, x: 0, y: 0, size: 1, hidden: false });
+    }
+    store.createToken({ sceneId: a.id, characterId: null, ownerId: null, label: 'Goblin', image: null, x: 0, y: 0, size: 1, hidden: false });
+    expect(store.deleteCharacterTokensInGame(game.id, created.id)).toHaveLength(2);
+    expect(store.listTokens(a.id).map((t) => t.label)).toEqual(['Goblin']);
+    store.createToken({ sceneId: b.id, characterId: created.id, ownerId: player.id, label: 'Aldric', image: null, x: 0, y: 0, size: 1, hidden: false });
+    expect(store.deleteOwnerTokensInGame(game.id, player.id)).toEqual([{ tokenId: expect.any(String), sceneId: b.id }]);
+  });
+
+  it('los personajes antiguos reciben inventario y conjuros vacíos', () => {
+    const { store, player } = setup();
+    const { inventory: _i, currency: _c, spells: _s, ...old } = character;
+    const created = store.createCharacter(player.id, old as CharacterInput);
+    expect(store.findCharacter(created.id)?.data.inventory).toEqual([]);
+    expect(store.findCharacter(created.id)?.sheet.spellcasting).toBeNull();
   });
 
   it('borrar la escena activa la desactiva', () => {
