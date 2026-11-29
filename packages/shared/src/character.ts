@@ -1,0 +1,190 @@
+import { z } from 'zod';
+import {
+  BACKGROUNDS,
+  BACKGROUND_IDS,
+  CLASSES,
+  CLASS_IDS,
+  POINT_BUY_BUDGET,
+  POINT_BUY_COST,
+  SKILLS,
+  SKILL_IDS,
+  SPECIES,
+  SPECIES_IDS,
+  STANDARD_ARRAY,
+  type BackgroundId,
+  type ClassId,
+  type SkillId,
+  type SpeciesId,
+} from './srd.js';
+import { ABILITIES, abilityModifier, proficiencyBonus, type AbilityKey } from './types.js';
+
+const abilityEnum = z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+const scoreSchema = z.number().int().min(3).max(20);
+
+export const abilityScoresSchema = z.object({
+  str: scoreSchema,
+  dex: scoreSchema,
+  con: scoreSchema,
+  int: scoreSchema,
+  wis: scoreSchema,
+  cha: scoreSchema,
+});
+export type AbilityScores = z.infer<typeof abilityScoresSchema>;
+
+export const backgroundBonusSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('2-1'), plus2: abilityEnum, plus1: abilityEnum }),
+  z.object({ mode: z.literal('1-1-1') }),
+]);
+export type BackgroundBonus = z.infer<typeof backgroundBonusSchema>;
+
+/** Lo que el jugador elige en el cuestionario. Es lo que se guarda en `characters.data`. */
+export const characterInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60),
+    speciesId: z.enum(SPECIES_IDS as [SpeciesId, ...SpeciesId[]]),
+    size: z.enum(['small', 'medium']),
+    classId: z.enum(CLASS_IDS as [ClassId, ...ClassId[]]),
+    backgroundId: z.enum(BACKGROUND_IDS as [BackgroundId, ...BackgroundId[]]),
+    scoreMethod: z.enum(['standard', 'pointBuy']),
+    baseScores: abilityScoresSchema,
+    backgroundBonus: backgroundBonusSchema,
+    classSkills: z.array(z.enum(SKILL_IDS as [SkillId, ...SkillId[]])),
+    notes: z.string().max(4000).default(''),
+    /** PV actuales; si falta, se usa el máximo. */
+    currentHp: z.number().int().min(0).optional(),
+  })
+  .superRefine((input, ctx) => {
+    for (const issue of characterRuleIssues(input)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
+    }
+  });
+
+export type CharacterInput = z.infer<typeof characterInputSchema>;
+
+export interface RuleIssue {
+  path: string[];
+  message: string;
+}
+
+/** Reglas de creación de nivel 1. Se usan en el servidor (validación) y en el cuestionario (avisos). */
+export function characterRuleIssues(input: Omit<CharacterInput, 'notes' | 'currentHp'>): RuleIssue[] {
+  const issues: RuleIssue[] = [];
+  const species = SPECIES[input.speciesId];
+  const cls = CLASSES[input.classId];
+  const background = BACKGROUNDS[input.backgroundId];
+
+  if (!(species.sizes as readonly string[]).includes(input.size)) {
+    issues.push({ path: ['size'], message: 'Tamaño no disponible para esta especie' });
+  }
+
+  const scores = ABILITIES.map((key) => input.baseScores[key]);
+  if (input.scoreMethod === 'standard') {
+    const sorted = [...scores].sort((a, b) => b - a);
+    if (sorted.join(',') !== STANDARD_ARRAY.join(',')) {
+      issues.push({ path: ['baseScores'], message: 'Usa cada valor del conjunto estándar una vez: 15, 14, 13, 12, 10, 8' });
+    }
+  } else {
+    const outOfRange = scores.some((score) => POINT_BUY_COST[score] === undefined);
+    const spent = scores.reduce((sum, score) => sum + (POINT_BUY_COST[score] ?? 0), 0);
+    if (outOfRange) issues.push({ path: ['baseScores'], message: 'Con compra por puntos cada puntuación va de 8 a 15' });
+    else if (spent > POINT_BUY_BUDGET) issues.push({ path: ['baseScores'], message: `Gastaste ${spent} de ${POINT_BUY_BUDGET} puntos` });
+  }
+
+  const allowed = background.abilities as readonly AbilityKey[];
+  if (input.backgroundBonus.mode === '2-1') {
+    const { plus2, plus1 } = input.backgroundBonus;
+    if (plus2 === plus1) issues.push({ path: ['backgroundBonus'], message: 'El +2 y el +1 van en características distintas' });
+    if (!allowed.includes(plus2) || !allowed.includes(plus1)) {
+      issues.push({ path: ['backgroundBonus'], message: 'Solo puedes aumentar las características de tu trasfondo' });
+    }
+  }
+
+  const backgroundSkills = background.skills as readonly SkillId[];
+  const options = cls.skillOptions as readonly SkillId[] | null;
+  const unique = new Set(input.classSkills);
+  if (unique.size !== input.classSkills.length) issues.push({ path: ['classSkills'], message: 'Habilidades repetidas' });
+  if (input.classSkills.length !== cls.skillChoices) {
+    issues.push({ path: ['classSkills'], message: `Elige ${cls.skillChoices} habilidades de clase` });
+  }
+  for (const skill of input.classSkills) {
+    if (options && !options.includes(skill)) issues.push({ path: ['classSkills'], message: `${skill} no está en la lista de la clase` });
+    if (backgroundSkills.includes(skill)) issues.push({ path: ['classSkills'], message: `${skill} ya te la da el trasfondo` });
+  }
+
+  return issues;
+}
+
+export interface ComputedSheet {
+  level: number;
+  proficiencyBonus: number;
+  scores: AbilityScores;
+  modifiers: Record<AbilityKey, number>;
+  saves: Record<AbilityKey, { bonus: number; proficient: boolean }>;
+  skills: Record<SkillId, { bonus: number; proficient: boolean }>;
+  maxHp: number;
+  currentHp: number;
+  armorClass: number;
+  initiative: number;
+  speed: number;
+  passivePerception: number;
+  hitDie: number;
+}
+
+/** Calcula la hoja de nivel 1 a partir de lo elegido en el cuestionario. */
+export function computeSheet(input: CharacterInput): ComputedSheet {
+  const level = 1;
+  const pb = proficiencyBonus(level);
+  const cls = CLASSES[input.classId];
+  const background = BACKGROUNDS[input.backgroundId];
+
+  const scores = { ...input.baseScores };
+  if (input.backgroundBonus.mode === '2-1') {
+    scores[input.backgroundBonus.plus2] += 2;
+    scores[input.backgroundBonus.plus1] += 1;
+  } else {
+    for (const key of background.abilities) scores[key] += 1;
+  }
+  for (const key of ABILITIES) scores[key] = Math.min(scores[key], 20);
+
+  const modifiers = Object.fromEntries(ABILITIES.map((key) => [key, abilityModifier(scores[key])])) as Record<AbilityKey, number>;
+
+  const saveProficiencies = cls.saves as readonly AbilityKey[];
+  const saves = Object.fromEntries(
+    ABILITIES.map((key) => {
+      const proficient = saveProficiencies.includes(key);
+      return [key, { bonus: modifiers[key] + (proficient ? pb : 0), proficient }];
+    }),
+  ) as ComputedSheet['saves'];
+
+  const proficientSkills = new Set<SkillId>([...input.classSkills, ...background.skills]);
+  const skills = Object.fromEntries(
+    SKILL_IDS.map((id) => {
+      const proficient = proficientSkills.has(id);
+      return [id, { bonus: modifiers[SKILLS[id].ability] + (proficient ? pb : 0), proficient }];
+    }),
+  ) as ComputedSheet['skills'];
+
+  const maxHp = Math.max(1, cls.hitDie + modifiers.con);
+
+  return {
+    level,
+    proficiencyBonus: pb,
+    scores,
+    modifiers,
+    saves,
+    skills,
+    maxHp,
+    currentHp: Math.min(input.currentHp ?? maxHp, maxHp),
+    // Sin armadura en el MVP: 10 + DES. El inventario llega en la 0.1.
+    armorClass: 10 + modifiers.dex,
+    initiative: modifiers.dex,
+    speed: SPECIES[input.speciesId].speed,
+    passivePerception: 10 + skills.perception.bonus,
+    hitDie: cls.hitDie,
+  };
+}
+
+/** Da formato a un modificador: 2 → "+2", -1 → "−1". */
+export function formatModifier(value: number): string {
+  return value >= 0 ? `+${value}` : `−${Math.abs(value)}`;
+}

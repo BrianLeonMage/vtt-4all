@@ -1,0 +1,55 @@
+import type { FastifyInstance } from 'fastify';
+import { LIMITS, characterInputSchema, hpUpdateSchema } from '@vtt4all/shared';
+import { requireUser, type AppContext } from '../context.js';
+import { conflict, forbidden, notFound, parse } from '../lib/errors.js';
+
+type IdParams = { Params: { id: string } };
+
+export function registerCharacterRoutes(app: FastifyInstance, { store }: AppContext): void {
+  /** El dueño puede todo; el GM de una partida donde juega el personaje puede verlo y cambiar sus PV. */
+  function loadCharacter(id: string, userId: string, allowGm: boolean) {
+    const character = store.findCharacter(id);
+    if (!character) throw notFound('Personaje no encontrado');
+    const isOwner = character.ownerId === userId;
+    if (!isOwner && !(allowGm && store.isCharacterInGameOf(id, userId))) throw notFound('Personaje no encontrado');
+    return { character, isOwner };
+  }
+
+  app.get('/api/characters', async (request) => store.listCharacters(requireUser(request).id));
+
+  app.post('/api/characters', async (request, reply) => {
+    const user = requireUser(request);
+    const data = parse(characterInputSchema, request.body);
+    if (store.countCharacters(user.id) >= LIMITS.charactersPerUser) {
+      throw conflict(`Llegaste al límite de ${LIMITS.charactersPerUser} personajes`);
+    }
+    return reply.code(201).send(store.createCharacter(user.id, data));
+  });
+
+  app.get<IdParams>('/api/characters/:id', async (request) => {
+    const user = requireUser(request);
+    return loadCharacter(request.params.id, user.id, true).character;
+  });
+
+  app.put<IdParams>('/api/characters/:id', async (request) => {
+    const user = requireUser(request);
+    const { isOwner } = loadCharacter(request.params.id, user.id, false);
+    if (!isOwner) throw forbidden();
+    return store.updateCharacter(request.params.id, parse(characterInputSchema, request.body));
+  });
+
+  app.patch<IdParams>('/api/characters/:id/hp', async (request) => {
+    const user = requireUser(request);
+    const { character } = loadCharacter(request.params.id, user.id, true);
+    const { currentHp } = parse(hpUpdateSchema, request.body);
+    return store.updateCharacter(character.id, { ...character.data, currentHp: Math.min(currentHp, character.sheet.maxHp) });
+  });
+
+  app.delete<IdParams>('/api/characters/:id', async (request, reply) => {
+    const user = requireUser(request);
+    const { isOwner } = loadCharacter(request.params.id, user.id, false);
+    if (!isOwner) throw forbidden();
+    store.deleteCharacter(request.params.id);
+    return reply.code(204).send();
+  });
+}

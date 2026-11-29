@@ -1,0 +1,112 @@
+import type { FastifyInstance } from 'fastify';
+import {
+  LIMITS,
+  createGameSchema,
+  joinGameSchema,
+  setMemberCharacterSchema,
+  type GameDetail,
+} from '@vtt4all/shared';
+import { requireGm, requireMember, requireUser, rooms, type AppContext } from '../context.js';
+import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.js';
+
+type GameParams = { Params: { id: string } };
+type MemberParams = { Params: { id: string; userId: string } };
+
+export function registerGameRoutes(app: FastifyInstance, { store, io }: AppContext): void {
+  function assertOwnCharacter(characterId: string | null | undefined, userId: string): void {
+    if (!characterId) return;
+    const character = store.findCharacter(characterId);
+    if (!character || character.ownerId !== userId) throw badRequest('Ese personaje no es tuyo');
+  }
+
+  function broadcastMembers(gameId: string): void {
+    io.to(rooms.game(gameId)).emit('game:members', store.listMembers(gameId));
+  }
+
+  app.get('/api/games', async (request) => store.listGames(requireUser(request).id));
+
+  app.post('/api/games', async (request, reply) => {
+    const user = requireUser(request);
+    const { name } = parse(createGameSchema, request.body);
+    if (store.countOwnedGames(user.id) >= LIMITS.gamesOwnedPerUser) {
+      throw conflict(`Puedes dirigir hasta ${LIMITS.gamesOwnedPerUser} partidas`);
+    }
+    const game = store.createGame(user.id, name);
+    return reply.code(201).send({ id: game.id, inviteCode: game.inviteCode });
+  });
+
+  app.post('/api/games/join', async (request) => {
+    const user = requireUser(request);
+    const { code, characterId } = parse(joinGameSchema, request.body);
+    const game = store.findGameByCode(code);
+    if (!game) throw notFound('No hay ninguna partida con ese código');
+
+    if (store.getMemberRole(game.id, user.id)) return { id: game.id };
+
+    assertOwnCharacter(characterId, user.id);
+    store.transaction(() => {
+      if (store.countPlayers(game.id) >= LIMITS.playersPerGame) {
+        throw conflict(`La partida ya tiene ${LIMITS.playersPerGame} jugadores`);
+      }
+      store.addPlayer(game.id, user.id, characterId ?? null);
+    });
+    broadcastMembers(game.id);
+    return { id: game.id };
+  });
+
+  app.get<GameParams>('/api/games/:id', async (request): Promise<GameDetail> => {
+    const user = requireUser(request);
+    const { game, isGm } = requireMember(store, request.params.id, user.id);
+    return {
+      id: game.id,
+      name: game.name,
+      gmId: game.gmId,
+      inviteCode: isGm ? game.inviteCode : undefined,
+      activeSceneId: game.activeSceneId,
+      members: store.listMembers(game.id),
+      // Los jugadores solo ven la escena activa; el GM ve todas.
+      scenes: store
+        .listScenes(game.id)
+        .filter((scene) => isGm || scene.id === game.activeSceneId)
+        .map(({ gameId: _gameId, ...scene }) => scene),
+    };
+  });
+
+  app.put<GameParams>('/api/games/:id/character', async (request) => {
+    const user = requireUser(request);
+    const { isGm } = requireMember(store, request.params.id, user.id);
+    if (isGm) throw badRequest('El GM no usa un personaje propio');
+    const { characterId } = parse(setMemberCharacterSchema, request.body);
+    assertOwnCharacter(characterId, user.id);
+    store.setMemberCharacter(request.params.id, user.id, characterId);
+    broadcastMembers(request.params.id);
+    return { ok: true };
+  });
+
+  app.post<GameParams>('/api/games/:id/invite-code', async (request) => {
+    const user = requireUser(request);
+    requireGm(store, request.params.id, user.id);
+    return { inviteCode: store.regenerateInviteCode(request.params.id) };
+  });
+
+  /** El GM expulsa a un jugador, o un jugador se sale. */
+  app.delete<MemberParams>('/api/games/:id/members/:userId', async (request, reply) => {
+    const user = requireUser(request);
+    const { game, isGm } = requireMember(store, request.params.id, user.id);
+    const target = request.params.userId;
+    if (target === game.gmId) throw badRequest('El GM no puede salir de su partida; bórrala si ya no la necesitas');
+    if (!isGm && target !== user.id) throw forbidden();
+    store.removeMember(game.id, target);
+    io.in(rooms.member(game.id, target)).socketsLeave([rooms.game(game.id), rooms.member(game.id, target)]);
+    broadcastMembers(game.id);
+    return reply.code(204).send();
+  });
+
+  app.delete<GameParams>('/api/games/:id', async (request, reply) => {
+    const user = requireUser(request);
+    const game = requireGm(store, request.params.id, user.id);
+    io.in(rooms.game(game.id)).socketsLeave([rooms.game(game.id), rooms.gm(game.id)]);
+    store.deleteGame(game.id);
+    return reply.code(204).send();
+  });
+}

@@ -19,6 +19,10 @@ export const config = {
   databaseFile: resolve(dataDir, 'vtt-4all.sqlite'),
   uploadsDir: resolve(dataDir, 'uploads'),
   isProduction: process.env.NODE_ENV === 'production',
+  /** Activa `Secure` en la cookie de sesión. Ponlo en true cuando sirvas por HTTPS. */
+  cookieSecure: process.env.COOKIE_SECURE === 'true',
+  /** Confiar en X-Forwarded-For (detrás de un túnel o proxy). */
+  trustProxy: process.env.TRUST_PROXY === 'true',
 } as const;
 
 export function ensureDataDirs(): void {

@@ -1,0 +1,197 @@
+/**
+ * Esquemas y tipos de la API, compartidos por servidor y cliente.
+ */
+import { z } from 'zod';
+import type { RollResult } from './dice.js';
+import type { CharacterInput, ComputedSheet } from './character.js';
+import type { GameRole, Locale, UserRole } from './types.js';
+
+// ---------- Cuentas ----------
+
+export const registerSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  displayName: z.string().trim().min(1).max(40),
+  password: z.string().min(8).max(128),
+  locale: z.enum(['es', 'en']).default('es'),
+});
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: z.string().min(1).max(128),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export interface PublicUser {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  locale: Locale;
+}
+
+// ---------- Personajes ----------
+
+export interface CharacterSummary {
+  id: string;
+  name: string;
+  level: number;
+  speciesId: CharacterInput['speciesId'];
+  classId: CharacterInput['classId'];
+  updatedAt: string;
+}
+
+export interface CharacterDetail extends CharacterSummary {
+  ownerId: string;
+  data: CharacterInput;
+  sheet: ComputedSheet;
+}
+
+export const hpUpdateSchema = z.object({ currentHp: z.number().int().min(0).max(999) });
+
+// ---------- Partidas ----------
+
+export const createGameSchema = z.object({ name: z.string().trim().min(1).max(60) });
+
+export const joinGameSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{6}$/, 'El código tiene 6 letras o números'),
+  characterId: z.string().uuid().optional(),
+});
+
+export const setMemberCharacterSchema = z.object({ characterId: z.string().uuid().nullable() });
+
+export interface GameSummary {
+  id: string;
+  name: string;
+  role: GameRole;
+  gmName: string;
+  playerCount: number;
+}
+
+export interface GameMember {
+  userId: string;
+  displayName: string;
+  role: GameRole;
+  characterId: string | null;
+  characterName: string | null;
+}
+
+export interface GameDetail {
+  id: string;
+  name: string;
+  gmId: string;
+  /** Solo lo recibe el GM. */
+  inviteCode?: string;
+  activeSceneId: string | null;
+  members: GameMember[];
+  scenes: SceneSummary[];
+}
+
+// ---------- Escenas y tokens ----------
+
+export const createSceneSchema = z.object({ name: z.string().trim().min(1).max(60) });
+
+export const updateSceneSchema = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  pxPer5ft: z.number().positive().max(1000).optional(),
+});
+
+export const createTokenSchema = z.object({
+  label: z.string().trim().min(1).max(40),
+  characterId: z.string().uuid().nullable().optional(),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  size: z.number().min(0.25).max(10).default(1),
+  hidden: z.boolean().default(false),
+});
+
+export interface SceneSummary {
+  id: string;
+  name: string;
+  background: string | null;
+  width: number | null;
+  height: number | null;
+  pxPer5ft: number;
+}
+
+export interface Token {
+  id: string;
+  sceneId: string;
+  characterId: string | null;
+  ownerId: string | null;
+  label: string;
+  image: string | null;
+  x: number;
+  y: number;
+  size: number;
+  hidden: boolean;
+}
+
+export interface SceneDetail extends SceneSummary {
+  tokens: Token[];
+}
+
+// ---------- Chat y tiradas ----------
+
+export interface ChatMessage {
+  id: string;
+  gameId: string;
+  userId: string | null;
+  displayName: string;
+  kind: 'text' | 'roll';
+  body: string;
+  roll: RollResult | null;
+  /** Si existe, solo lo ven el autor, el destinatario y el GM. */
+  whisperTo: string | null;
+  createdAt: string;
+}
+
+export const chatSendSchema = z.object({ body: z.string().trim().min(1).max(500) });
+
+export const diceRollSchema = z.object({
+  expression: z.string().trim().min(1).max(100),
+  label: z.string().trim().max(60).optional(),
+  /** Tirada oculta: solo la ve el GM (y quien tira). */
+  secret: z.boolean().default(false),
+});
+
+export const tokenMoveSchema = z.object({
+  tokenId: z.string().uuid(),
+  x: z.number().finite(),
+  y: z.number().finite(),
+});
+
+// ---------- Eventos de Socket.io ----------
+
+export interface ServerToClientEvents {
+  'chat:message': (message: ChatMessage) => void;
+  'token:moved': (move: { tokenId: string; x: number; y: number }) => void;
+  'token:created': (token: Token) => void;
+  'token:updated': (token: Token) => void;
+  'token:deleted': (payload: { tokenId: string; sceneId: string }) => void;
+  'scene:activated': (payload: { sceneId: string | null }) => void;
+  'scene:updated': (scene: SceneSummary) => void;
+  'game:members': (members: GameMember[]) => void;
+}
+
+export type Ack<T> = (response: { ok: true; data: T } | { ok: false; error: string }) => void;
+
+export interface ClientToServerEvents {
+  'game:join': (gameId: string, ack: Ack<{ messages: ChatMessage[] }>) => void;
+  'chat:send': (payload: z.input<typeof chatSendSchema>, ack: Ack<null>) => void;
+  'dice:roll': (payload: z.input<typeof diceRollSchema>, ack: Ack<null>) => void;
+  /** Durante el arrastre: se reenvía a los demás sin guardar. */
+  'token:moving': (payload: z.input<typeof tokenMoveSchema>) => void;
+  /** Al soltar: se guarda y se reenvía. */
+  'token:move': (payload: z.input<typeof tokenMoveSchema>, ack: Ack<null>) => void;
+}
+
+/** Formato de error de la API REST. */
+export interface ApiError {
+  error: string;
+  details?: unknown;
+}
