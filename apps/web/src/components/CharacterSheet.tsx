@@ -10,6 +10,7 @@ import {
   SPELL_SCHOOL_IDS,
   computeSheet,
   formatModifier,
+  weaponAttack,
   type CharacterDetail,
   type CharacterExtras,
   type CompendiumItem,
@@ -276,6 +277,18 @@ function InventoryTab({
     ]);
   }
 
+  /** Resumen de juego: ataque y daño de armas, CA de armaduras. */
+  const itemSummary = (item: InventoryItem): string | null => {
+    const attack = weaponAttack(character.data, character.sheet, item);
+    if (attack) return `⚔ ${formatModifier(attack.attackBonus)} · ${attack.damage}${attack.proficient ? '' : ` · ${t('sheet.notProficient')}`}`;
+    const armor = item.stats?.armor;
+    if (armor) {
+      const bonus = item.stats?.magicBonus ?? 0;
+      return armor.shield ? `🛡 +${armor.acBase + bonus} ${t('sheet.ac')}` : `🛡 ${t('sheet.ac')} ${armor.acBase + bonus}${armor.addDex ? (armor.dexCap !== null ? ` + ${t('compendium.dexShort')} (${t('compendium.max')} ${armor.dexCap})` : ` + ${t('compendium.dexShort')}`) : ''}`;
+    }
+    return null;
+  };
+
   const updateItem = (id: string, changes: Partial<InventoryItem>) =>
     onItems(inventory.map((item) => (item.id === id ? { ...item, ...changes } : item)));
 
@@ -319,6 +332,7 @@ function InventoryTab({
             {t('sheet.load', { weight: carriedWeight, capacity: carryingCapacity })}
           </span>
         </div>
+        <small className="muted">{t('sheet.equipHint')}</small>
         <ul className="entries">
           {inventory.map((item) => (
             <li key={item.id} className="entry">
@@ -372,6 +386,7 @@ function InventoryTab({
                   }}
                 />
               </label>
+              {itemSummary(item) && <small className="muted entry__stats">{itemSummary(item)}</small>}
               {item.notes && (
                 <button
                   type="button"

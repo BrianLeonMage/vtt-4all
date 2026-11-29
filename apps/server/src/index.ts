@@ -3,6 +3,7 @@ import { config, ensureDataDirs } from './config.js';
 import { openDatabase, runMigrations } from './db.js';
 import { Store } from './store.js';
 import { Compendium } from './compendium.js';
+import { withItemStats } from './equipment.js';
 
 ensureDataDirs();
 const db = openDatabase(config.databaseFile);
@@ -14,6 +15,16 @@ const { app, io, version } = await buildApp(store, config, compendium);
 if (compendium.meta) app.log.info({ counts: compendium.meta.counts }, 'Compendio SRD 5.2 cargado');
 else app.log.warn('No se encontró el compendio en content/srd-2024; ejecuta npm run srd:import');
 if (applied.length > 0) app.log.info({ applied }, 'Migraciones aplicadas');
+// Objetos del compendio guardados antes de que existieran sus datos de juego (CA, daño…).
+let enriched = 0;
+for (const { id, data } of store.allCharacters()) {
+  const result = withItemStats(compendium, data);
+  if (result.changed) {
+    store.updateCharacter(id, result.data);
+    enriched++;
+  }
+}
+if (enriched > 0) app.log.info({ enriched }, 'Inventarios actualizados con datos del compendio');
 const expired = store.deleteExpiredSessions();
 if (expired > 0) app.log.info({ expired }, 'Sesiones vencidas borradas');
 

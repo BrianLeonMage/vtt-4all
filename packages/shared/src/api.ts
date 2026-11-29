@@ -244,7 +244,7 @@ export function adjustDamage(
 /** Algo con lo que se puede atacar: un conjuro de la hoja o una acción de ataque de una criatura. */
 export interface AttackOption {
   optionId: string;
-  kind: 'spell' | 'action';
+  kind: 'spell' | 'weapon' | 'action';
   name: string;
   /** Nivel del conjuro; null en las acciones de criaturas. */
   level: number | null;

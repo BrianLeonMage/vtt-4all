@@ -182,7 +182,9 @@
     "level": "Nivel",
     "school": "Escuela",
     "spellNotes": "Descripción, alcance, duración…",
-    "details": "Ver detalles"
+    "details": "Ver detalles",
+    "notProficient": "sin competencia",
+    "equipHint": "Equipa armas y armaduras (casilla de la izquierda) para usarlas en ataques y en tu CA."
   },
   "wizard": {
     "title": "Nuevo personaje",
@@ -361,7 +363,8 @@
     "attacker": "Atacante",
     "chooseOption": "¿Con qué ataca?",
     "creatureAction": "Acción",
-    "noOptionsGm": "Ese token no tiene ataques: elige una criatura del bestiario o un personaje con conjuros de ataque."
+    "noOptionsGm": "Ese token no tiene ataques: elige una criatura del bestiario o un personaje con conjuros de ataque.",
+    "weapon": "Arma"
   },
   "hp": {
     "title": "PV de {{name}}",

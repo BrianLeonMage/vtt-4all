@@ -182,7 +182,9 @@
     "level": "Level",
     "school": "School",
     "spellNotes": "Description, range, duration…",
-    "details": "Show details"
+    "details": "Show details",
+    "notProficient": "not proficient",
+    "equipHint": "Equip weapons and armor (left checkbox) to use them in attacks and your AC."
   },
   "wizard": {
     "title": "New character",
@@ -361,7 +363,8 @@
     "attacker": "Attacker",
     "chooseOption": "Attack with",
     "creatureAction": "Action",
-    "noOptionsGm": "That token has no attacks: pick a bestiary creature or a character with attack spells."
+    "noOptionsGm": "That token has no attacks: pick a bestiary creature or a character with attack spells.",
+    "weapon": "Weapon"
   },
   "hp": {
     "title": "{{name}} HP",

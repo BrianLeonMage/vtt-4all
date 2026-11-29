@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { adjustDamage, doubleDice, type CharacterInput } from '@vtt4all/shared';
 import { applyDamage, attackOptions, rollAttack, rollDamage } from './attacks.js';
 import { Compendium } from './compendium.js';
+import { withItemStats } from './equipment.js';
 import type { AppContext } from './context.js';
 import { openDatabase, runMigrations } from './db.js';
 import { Store } from './store.js';
@@ -170,6 +171,25 @@ describe('Ataques con conjuros', () => {
       return;
     }
     throw new Error('El goblin nunca impactó');
+  });
+
+  it('las armas equipadas del compendio aparecen como ataque con sus modificadores', () => {
+    const { ctx, store, base, character } = setup();
+    const data = store.findCharacter(character.id)!.data;
+    const { data: withStats } = withItemStats(compendium, {
+      ...data,
+      inventory: [
+        { id: 'd', name: 'Daga +1', quantity: 1, weight: 1, equipped: true, notes: '', ref: 'dagger-plus-1' },
+        { id: 'b', name: 'Arco largo', quantity: 1, weight: 2, equipped: false, notes: '', ref: 'longbow' },
+      ],
+    });
+    store.updateCharacter(character.id, withStats);
+    const options = attackOptions(ctx, base);
+    const dagger = options.find((option) => option.optionId === 'item:d');
+    // DES 14 (+2) por ser sutil, competente (sencilla), +1 mágico
+    expect(dagger).toMatchObject({ kind: 'weapon', attackBonus: 5, damage: '1d4+3', damageType: 'piercing' });
+    // El arco no está equipado.
+    expect(options.some((option) => option.optionId === 'item:b')).toBe(false);
   });
 
   it('aplica inmunidad, resistencia y vulnerabilidad', () => {

@@ -24,6 +24,7 @@ También en el MVP:
 
 - Disposición de tokens (aliado, neutral, enemigo) con colores; el GM la cambia desde el menú.
 - Barras de vida en los tokens: personajes con los PV de su hoja, criaturas con los suyos propios. Los jugadores solo ven números de aliados; de los demás, si están malheridos. Con 0 PV el token se pone gris.
+- Equipo: armas equipadas como opción de ataque (característica, competencia de la clase y bono mágico; daño con su tipo y las defensas del objetivo); armadura y escudo equipados calculan la CA; objetos como la Varita del mago de guerra suman al ataque de conjuro.
 - El GM ataca con el token que elija: criaturas del bestiario con sus acciones de ataque (bonificador, dados y tipo de daño del SRD) o personajes con sus conjuros.
 - Atacar desde el menú del token: elegir conjuro con tirada de ataque, comparar con la CA del objetivo en el servidor y, si impacta, tirar el daño (crítico con dados dobles).
 - Compendio SRD 5.2 local en inglés y español (según el idioma de la interfaz): buscar y agregar conjuros y objetos a la hoja; bestiario del GM con estadísticas de criaturas.

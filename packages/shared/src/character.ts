@@ -12,6 +12,7 @@ import {
   SPECIES_IDS,
   SPELL_SCHOOL_IDS,
   STANDARD_ARRAY,
+  isWeaponProficient,
   type BackgroundId,
   type ClassData,
   type SpellSchool,
@@ -44,6 +45,37 @@ export type BackgroundBonus = z.infer<typeof backgroundBonusSchema>;
 
 const entryId = z.string().min(1).max(40);
 
+/**
+ * Datos de juego de un objeto del compendio, guardados con el objeto del inventario.
+ * Los rellena el servidor a partir del compendio (en inglés) cuando el objeto tiene `ref`.
+ */
+export const itemStatsSchema = z.object({
+  weapon: z
+    .object({
+      damage: z.string().max(40),
+      damageType: z.string().max(30).nullable(),
+      simple: z.boolean(),
+      finesse: z.boolean(),
+      light: z.boolean(),
+      thrown: z.boolean(),
+      ranged: z.boolean(),
+    })
+    .optional(),
+  armor: z
+    .object({
+      acBase: z.number().int().min(0).max(30),
+      addDex: z.boolean(),
+      dexCap: z.number().int().min(0).max(10).nullable(),
+      shield: z.boolean(),
+    })
+    .optional(),
+  /** +1, +2 o +3 de armas, armaduras y escudos mágicos. */
+  magicBonus: z.number().int().min(0).max(3).optional(),
+  /** Bono a las tiradas de ataque de conjuro (por ejemplo, Varita del mago de guerra). */
+  spellAttackBonus: z.number().int().min(0).max(3).optional(),
+});
+export type ItemStats = z.infer<typeof itemStatsSchema>;
+
 export const inventoryItemSchema = z.object({
   id: entryId,
   name: z.string().trim().min(1).max(80),
@@ -54,6 +86,7 @@ export const inventoryItemSchema = z.object({
   notes: z.string().max(4000).default(''),
   /** Clave del objeto en el compendio, si se agregó desde ahí. */
   ref: z.string().max(80).optional(),
+  stats: itemStatsSchema.optional(),
 });
 export type InventoryItem = z.infer<typeof inventoryItemSchema>;
 
@@ -184,6 +217,57 @@ export interface ComputedSheet {
   /** Peso total del inventario en libras. */
   carriedWeight: number;
   spellcasting: { ability: AbilityKey; saveDc: number; attackBonus: number } | null;
+  /** Bono a los ataques de conjuro por objetos equipados. */
+  spellAttackItemBonus: number;
+}
+
+/**
+ * CA según el equipo puesto: la mejor armadura equipada (o 10 sin armadura) con la
+ * Destreza que permita, más el escudo y los bonos mágicos.
+ */
+function armorClassFrom(equipped: InventoryItem[], dexMod: number): number {
+  let body = 10 + dexMod;
+  let shield = 0;
+  for (const item of equipped) {
+    const armor = item.stats?.armor;
+    if (!armor) continue;
+    const bonus = item.stats?.magicBonus ?? 0;
+    if (armor.shield) {
+      shield = Math.max(shield, armor.acBase + bonus);
+      continue;
+    }
+    const dex = armor.addDex ? (armor.dexCap !== null ? Math.min(dexMod, armor.dexCap) : dexMod) : 0;
+    body = Math.max(body, armor.acBase + dex + bonus);
+  }
+  return body + shield;
+}
+
+/** Tirada de ataque y daño de un arma del inventario para un personaje. */
+export function weaponAttack(
+  input: CharacterInput,
+  sheet: ComputedSheet,
+  item: InventoryItem,
+): { attackBonus: number; damage: string; damageType: string | null; ability: AbilityKey; proficient: boolean } | null {
+  const weapon = item.stats?.weapon;
+  if (!weapon) return null;
+  // Sutil: la mejor de FUE y DES. A distancia (no arrojadiza): DES. Cuerpo a cuerpo: FUE.
+  const ability: AbilityKey = weapon.finesse
+    ? sheet.modifiers.dex > sheet.modifiers.str
+      ? 'dex'
+      : 'str'
+    : weapon.ranged
+      ? 'dex'
+      : 'str';
+  const proficient = isWeaponProficient(input.classId, weapon);
+  const bonus = item.stats?.magicBonus ?? 0;
+  const damageMod = sheet.modifiers[ability] + bonus;
+  return {
+    attackBonus: sheet.modifiers[ability] + (proficient ? sheet.proficiencyBonus : 0) + bonus,
+    damage: damageMod === 0 ? weapon.damage : `${weapon.damage}${damageMod > 0 ? '+' : ''}${damageMod}`,
+    damageType: weapon.damageType,
+    ability,
+    proficient,
+  };
 }
 
 /** Completa los campos que agregaron versiones más nuevas, para personajes guardados antes. */
@@ -231,6 +315,8 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
   ) as ComputedSheet['skills'];
 
   const maxHp = Math.max(1, cls.hitDie + modifiers.con);
+  const equipped = (input.inventory ?? []).filter((item) => item.equipped && item.stats);
+  const spellAttackItemBonus = Math.max(0, ...equipped.map((item) => item.stats?.spellAttackBonus ?? 0));
   const castingAbility = (cls as ClassData).spellcasting;
   const carriedWeight = (input.inventory ?? []).reduce((sum, item) => sum + item.weight * item.quantity, 0);
 
@@ -243,8 +329,7 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
     skills,
     maxHp,
     currentHp: Math.min(input.currentHp ?? maxHp, maxHp),
-    // Sin armadura en el MVP: 10 + DES. El inventario llega en la 0.1.
-    armorClass: 10 + modifiers.dex,
+    armorClass: armorClassFrom(equipped, modifiers.dex),
     initiative: modifiers.dex,
     speed: SPECIES[input.speciesId].speed,
     passivePerception: 10 + skills.perception.bonus,
@@ -255,9 +340,10 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
       ? {
           ability: castingAbility,
           saveDc: 8 + pb + modifiers[castingAbility],
-          attackBonus: pb + modifiers[castingAbility],
+          attackBonus: pb + modifiers[castingAbility] + spellAttackItemBonus,
         }
       : null,
+    spellAttackItemBonus,
   };
 }
 
@@ -267,7 +353,7 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
  */
 export function spellAttackBonus(sheet: ComputedSheet): number {
   if (sheet.spellcasting) return sheet.spellcasting.attackBonus;
-  return sheet.proficiencyBonus + Math.max(sheet.modifiers.int, sheet.modifiers.wis, sheet.modifiers.cha);
+  return sheet.proficiencyBonus + Math.max(sheet.modifiers.int, sheet.modifiers.wis, sheet.modifiers.cha) + sheet.spellAttackItemBonus;
 }
 
 /** Da formato a un modificador: 2 → "+2", -1 → "−1". */

@@ -3,6 +3,7 @@ import { LIMITS, characterExtrasSchema, characterInputSchema, hpUpdateSchema } f
 import { requireUser, type AppContext } from '../context.js';
 import { conflict, forbidden, notFound, parse } from '../lib/errors.js';
 import { broadcastCharacterTokens } from '../tokens.js';
+import { withItemStats } from '../equipment.js';
 
 type IdParams = { Params: { id: string } };
 
@@ -66,12 +67,16 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
     if (!isOwner) throw forbidden();
     const extras = parse(characterExtrasSchema, request.body);
-    return store.updateCharacter(character.id, {
+    const { data } = withItemStats(ctx.compendium, {
       ...character.data,
       ...(extras.inventory && { inventory: extras.inventory }),
       ...(extras.currency && { currency: extras.currency }),
       ...(extras.spells && { spells: extras.spells }),
     });
+    const updated = store.updateCharacter(character.id, data);
+    // El equipo puede cambiar la CA: los tokens se actualizan.
+    broadcastCharacterTokens(ctx, character.id);
+    return updated;
   });
 
   app.delete<IdParams>('/api/characters/:id', async (request, reply) => {

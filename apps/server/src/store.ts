@@ -331,6 +331,14 @@ export class Store {
     return this.findCharacter(id)!;
   }
 
+  /** Todos los personajes (para tareas de mantenimiento al arrancar). */
+  allCharacters(): { id: string; data: CharacterInput }[] {
+    return this.all<CharacterRow>('SELECT id, data FROM characters').map((row) => ({
+      id: row.id,
+      data: withDefaults(JSON.parse(row.data) as CharacterInput),
+    }));
+  }
+
   deleteCharacter(id: string): void {
     this.run('DELETE FROM characters WHERE id = ?', id);
   }

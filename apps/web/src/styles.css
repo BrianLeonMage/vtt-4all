@@ -1154,3 +1154,7 @@ button:disabled {
 .token--defeated .token__label {
   text-decoration: line-through;
 }
+.entry__stats {
+  white-space: nowrap;
+  font-size: 0.8rem;
+}

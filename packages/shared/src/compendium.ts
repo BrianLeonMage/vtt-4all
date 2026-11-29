@@ -151,6 +151,45 @@ export interface CompendiumCondition {
   desc: string;
 }
 
+/**
+ * Datos de juego de un objeto del compendio para guardarlos en el inventario.
+ * Usa la versión en inglés: los nombres de propiedades y el "+N" se leen de ahí.
+ */
+export function itemStatsFromCompendium(item: CompendiumItem): {
+  weapon?: { damage: string; damageType: string | null; simple: boolean; finesse: boolean; light: boolean; thrown: boolean; ranged: boolean };
+  armor?: { acBase: number; addDex: boolean; dexCap: number | null; shield: boolean };
+  magicBonus?: number;
+  spellAttackBonus?: number;
+} | undefined {
+  const plus = /\+(\d)/.exec(item.name);
+  const bonus = plus ? Number(plus[1]) : 0;
+  const stats: NonNullable<ReturnType<typeof itemStatsFromCompendium>> = {};
+  if (item.weapon) {
+    const properties = item.weapon.properties.map((property) => property.toLowerCase());
+    const has = (name: string) => properties.some((property) => property.startsWith(name));
+    stats.weapon = {
+      damage: item.weapon.damage,
+      damageType: item.weapon.damageType,
+      simple: item.weapon.simple,
+      finesse: has('finesse'),
+      light: has('light'),
+      thrown: has('thrown'),
+      ranged: has('ammunition') || (item.weapon.range !== null && !has('thrown')),
+    };
+  }
+  if (item.armor) {
+    stats.armor = {
+      acBase: item.armor.acBase,
+      addDex: item.armor.addDex,
+      dexCap: item.armor.dexCap,
+      shield: /\bshield\b/i.test(item.name) && item.armor.acBase <= 3,
+    };
+  }
+  if (bonus && (item.weapon || item.armor || item.category === 'ammunition')) stats.magicBonus = Math.min(bonus, 3);
+  if (bonus && /war mage/i.test(item.name)) stats.spellAttackBonus = Math.min(bonus, 3);
+  return Object.keys(stats).length ? stats : undefined;
+}
+
 /** Tamaño del token (en casillas de 5 pies) según el tamaño de la criatura. */
 export const CREATURE_TOKEN_SIZE: Record<string, number> = {
   tiny: 0.5,

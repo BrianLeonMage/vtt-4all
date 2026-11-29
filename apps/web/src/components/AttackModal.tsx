@@ -164,7 +164,8 @@ export function AttackModal({ gameId, target, socket, onClose, isGm, tokens, use
                     />
                     <strong>{option.name}</strong>
                     <small className="muted">
-                      {levelName(option.level)} · {t('attack.bonus', { bonus: formatModifier(option.attackBonus) })}
+                      {option.kind === 'weapon' ? t('attack.weapon') : levelName(option.level)} ·{' '}
+                      {t('attack.bonus', { bonus: formatModifier(option.attackBonus) })}
                       {option.damage && ` · ${option.damage} ${damageType(option.damageType)}`}
                     </small>
                   </label>

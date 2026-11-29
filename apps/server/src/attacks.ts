@@ -4,6 +4,7 @@ import {
   roll,
   spellAttackBonus,
   spellDamageAt,
+  weaponAttack,
   type AttackOption,
   type AttackResult,
   type CharacterDetail,
@@ -111,6 +112,34 @@ function spellOptions(ctx: AppContext, character: CharacterDetail): ResolvedOpti
   });
 }
 
+/** Armas equipadas del inventario (con datos del compendio). */
+function weaponOptions(character: CharacterDetail): ResolvedOption[] {
+  return character.data.inventory.flatMap((item): ResolvedOption[] => {
+    if (!item.equipped) return [];
+    const attack = weaponAttack(character.data, character.sheet, item);
+    if (!attack) return [];
+    return [
+      {
+        optionId: `item:${item.id}`,
+        kind: 'weapon',
+        name: item.name,
+        level: null,
+        slotLevels: [],
+        attackBonus: attack.attackBonus,
+        damage: attack.damage,
+        damageType: attack.damageType,
+        healing: false,
+        damageAt: () => [{ formula: attack.damage, type: attack.damageType }],
+      },
+    ];
+  });
+}
+
+/** Armas equipadas y conjuros de ataque de un personaje. */
+function characterOptions(ctx: AppContext, character: CharacterDetail): ResolvedOption[] {
+  return [...weaponOptions(character), ...spellOptions(ctx, character)];
+}
+
 /** Acciones de ataque de una criatura del compendio. */
 function creatureOptions(ctx: AppContext, creatureKey: string, locale: CompendiumLocale): ResolvedOption[] {
   const creature = ctx.compendium.creature(creatureKey, locale);
@@ -150,7 +179,7 @@ function resolveAttacker(ctx: AppContext, input: AttackerInput, locale: Compendi
     if (token.characterId) {
       const character = ctx.store.findCharacter(token.characterId);
       if (!character) throw new HttpError(404, 'Personaje no encontrado');
-      return { name: token.label, characterId: character.id, tokenId: token.id, options: spellOptions(ctx, character) };
+      return { name: token.label, characterId: character.id, tokenId: token.id, options: characterOptions(ctx, character) };
     }
     const options = token.creatureKey ? creatureOptions(ctx, token.creatureKey, locale) : [];
     return { name: token.label, characterId: null, tokenId: token.id, options };
@@ -159,7 +188,7 @@ function resolveAttacker(ctx: AppContext, input: AttackerInput, locale: Compendi
   const member = ctx.store.listMembers(input.gameId).find((candidate) => candidate.userId === input.userId);
   const character = member?.characterId ? ctx.store.findCharacter(member.characterId) : undefined;
   if (!character) throw new HttpError(400, 'Necesitas un personaje en esta partida para atacar');
-  return { name: character.name, characterId: character.id, tokenId: null, options: spellOptions(ctx, character) };
+  return { name: character.name, characterId: character.id, tokenId: null, options: characterOptions(ctx, character) };
 }
 
 /** Opciones de ataque para la ventana de ataque. */

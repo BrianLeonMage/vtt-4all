@@ -64,6 +64,42 @@ export interface ClassData {
   spellcasting?: AbilityKey;
 }
 
+/**
+ * Competencia con armas por clase (reglas 2024, nivel 1):
+ * - martial: armas sencillas y marciales;
+ * - simple: solo sencillas;
+ * - simple+finesse-light: sencillas y marciales con la propiedad Sutil o Ligera (pícaro);
+ * - simple+light: sencillas y marciales con la propiedad Ligera (monje).
+ */
+export const CLASS_WEAPON_PROFICIENCY: Record<string, 'martial' | 'simple' | 'simple+finesse-light' | 'simple+light'> = {
+  barbarian: 'martial',
+  fighter: 'martial',
+  paladin: 'martial',
+  ranger: 'martial',
+  rogue: 'simple+finesse-light',
+  monk: 'simple+light',
+  bard: 'simple',
+  cleric: 'simple',
+  druid: 'simple',
+  sorcerer: 'simple',
+  warlock: 'simple',
+  wizard: 'simple',
+};
+
+export function isWeaponProficient(classId: string, weapon: { simple: boolean; finesse: boolean; light: boolean }): boolean {
+  if (weapon.simple) return true;
+  switch (CLASS_WEAPON_PROFICIENCY[classId]) {
+    case 'martial':
+      return true;
+    case 'simple+finesse-light':
+      return weapon.finesse || weapon.light;
+    case 'simple+light':
+      return weapon.light;
+    default:
+      return false;
+  }
+}
+
 export const CLASSES = {
   barbarian: {
     name: { es: 'Bárbaro', en: 'Barbarian' },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  weaponAttack,
   characterExtrasSchema,
   characterInputSchema,
   computeSheet,
@@ -158,5 +159,42 @@ describe('PV de tokens', () => {
     const token = { disposition: 'enemy', hp: { current: 3, max: 10 }, bloodied: true, defeated: false } as Token;
     expect(redactTokenHp(token)).toMatchObject({ hp: null, bloodied: true });
     expect(redactTokenHp({ ...token, disposition: 'ally' }).hp).toEqual({ current: 3, max: 10 });
+  });
+});
+
+describe('equipo', () => {
+  const longsword = {
+    id: 'w', name: 'Espada larga +1', quantity: 1, weight: 3, equipped: true, notes: '',
+    stats: { weapon: { damage: '1d8', damageType: 'slashing', simple: false, finesse: false, light: false, thrown: false, ranged: false }, magicBonus: 1 },
+  };
+  const rapier = {
+    id: 'r', name: 'Estoque', quantity: 1, weight: 2, equipped: true, notes: '',
+    stats: { weapon: { damage: '1d8', damageType: 'piercing', simple: false, finesse: true, light: false, thrown: false, ranged: false } },
+  };
+  const chain = { id: 'a', name: 'Cota de malla', quantity: 1, weight: 55, equipped: true, notes: '', stats: { armor: { acBase: 16, addDex: false, dexCap: null, shield: false } } };
+  const leather = { id: 'l', name: 'Cuero', quantity: 1, weight: 10, equipped: true, notes: '', stats: { armor: { acBase: 11, addDex: true, dexCap: null, shield: false } } };
+  const shield = { id: 's', name: 'Escudo +1', quantity: 1, weight: 6, equipped: true, notes: '', stats: { armor: { acBase: 2, addDex: false, dexCap: null, shield: true }, magicBonus: 1 } };
+
+  it('la armadura y el escudo equipados cambian la CA', () => {
+    expect(computeSheet(fighter).armorClass).toBe(11); // 10 + DES 1
+    expect(computeSheet({ ...fighter, inventory: [chain] }).armorClass).toBe(16);
+    expect(computeSheet({ ...fighter, inventory: [chain, shield] }).armorClass).toBe(19);
+    expect(computeSheet({ ...fighter, inventory: [leather] }).armorClass).toBe(12);
+    // Sin equipar no cuenta.
+    expect(computeSheet({ ...fighter, inventory: [{ ...chain, equipped: false }] }).armorClass).toBe(11);
+  });
+
+  it('calcula ataque y daño de armas con característica, competencia y bono mágico', () => {
+    const sheet = computeSheet({ ...fighter, inventory: [longsword] });
+    // FUE 17 (+3), competencia +2, +1 mágico
+    expect(weaponAttack(fighter, sheet, longsword)).toMatchObject({ attackBonus: 6, damage: '1d8+4', damageType: 'slashing', ability: 'str', proficient: true });
+  });
+
+  it('las armas sutiles usan la mejor de FUE y DES y el mago no es competente con marciales', () => {
+    const rogue = { ...fighter, classId: 'rogue' as const, scoreMethod: 'standard' as const, baseScores: { str: 8, dex: 15, con: 14, int: 13, wis: 12, cha: 10 }, backgroundBonus: { mode: '2-1' as const, plus2: 'dex' as const, plus1: 'con' as const }, classSkills: ['acrobatics', 'deception', 'insight', 'investigation'] as CharacterInput['classSkills'] };
+    const sheet = computeSheet(rogue);
+    expect(weaponAttack(rogue, sheet, rapier)).toMatchObject({ ability: 'dex', proficient: true, attackBonus: 5 });
+    const wizard = { ...rogue, classId: 'wizard' as const };
+    expect(weaponAttack(wizard, computeSheet(wizard), rapier)).toMatchObject({ proficient: false, attackBonus: 3 });
   });
 });
