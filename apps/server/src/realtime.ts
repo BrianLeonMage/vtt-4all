@@ -12,6 +12,7 @@ import { rooms, type AppContext } from './context.js';
 import { HttpError, parse } from './lib/errors.js';
 import { readCookie } from './lib/cookies.js';
 import { SESSION_COOKIE } from './routes/auth.js';
+import { ensurePlayerTokens } from './tokens.js';
 import { toPublicUser } from './store.js';
 
 /**
@@ -22,7 +23,8 @@ import { toPublicUser } from './store.js';
  *   game:<id>:gm         solo el GM (tokens ocultos, tiradas secretas)
  *   game:<id>:u:<user>   un miembro (sus tiradas secretas, expulsiones)
  */
-export function setupRealtime({ io, store }: AppContext, log: FastifyBaseLogger): void {
+export function setupRealtime(ctx: AppContext, log: FastifyBaseLogger): void {
+  const { io, store } = ctx;
   // Autenticación con la misma cookie de sesión que la API.
   io.use((socket, next) => {
     const token = readCookie(socket.handshake.headers.cookie, SESSION_COOKIE);
@@ -87,6 +89,10 @@ export function setupRealtime({ io, store }: AppContext, log: FastifyBaseLogger)
         void socket.join(rooms.game(gameId));
         void socket.join(rooms.member(gameId, user.id));
         if (isGm) void socket.join(rooms.gm(gameId));
+
+        // Al entrar a la sala, cualquier jugador con personaje que no tenga token en la escena activa lo recibe.
+        // Cubre partidas y escenas creadas antes de esta función, y cualquier caso que se haya escapado.
+        ensurePlayerTokens(ctx, gameId);
 
         return { messages: store.recentMessages(gameId, user.id, isGm) };
       }),

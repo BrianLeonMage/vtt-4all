@@ -43,7 +43,11 @@ export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void 
     const game = store.findGameByCode(code);
     if (!game) throw notFound('No hay ninguna partida con ese código');
 
-    if (store.getMemberRole(game.id, user.id)) return { id: game.id };
+    // Si ya era miembro, solo nos aseguramos de que tenga su token.
+    if (store.getMemberRole(game.id, user.id)) {
+      ensurePlayerTokens(ctx, game.id);
+      return { id: game.id };
+    }
 
     assertOwnCharacter(characterId, user.id);
     store.transaction(() => {

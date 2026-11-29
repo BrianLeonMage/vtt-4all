@@ -31,6 +31,8 @@ export function GamePage() {
   const [game, setGame] = useState<GameDetail | null>(null);
   const [scene, setScene] = useState<SceneDetail | null>(null);
   const [viewSceneId, setViewSceneId] = useState<string | null>(null);
+  /** Se incrementa para volver a pedir la escena (al entrar o reconectar). */
+  const [sceneVersion, setSceneVersion] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [characters, setCharacters] = useState<CharacterSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export function GamePage() {
     api<SceneDetail>(`/api/scenes/${viewSceneId}`)
       .then(setScene)
       .catch((err: unknown) => setError(errorMessage(err)));
-  }, [viewSceneId]);
+  }, [viewSceneId, sceneVersion]);
 
   // Tiempo real.
   useEffect(() => {
@@ -83,8 +85,13 @@ export function GamePage() {
 
     const join = () =>
       socket.emit('game:join', gameId, (response) => {
-        if (response.ok) setMessages(response.data.messages);
-        else setError(response.error);
+        if (response.ok) {
+          setMessages(response.data.messages);
+          // Al entrar el servidor puede haber creado tokens; pedimos la escena actualizada.
+          setSceneVersion((version) => version + 1);
+        } else {
+          setError(response.error);
+        }
       });
 
     socket.on('connect', () => {
