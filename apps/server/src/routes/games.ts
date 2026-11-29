@@ -97,8 +97,9 @@ export function registerGameRoutes(app: FastifyInstance, { store, io }: AppConte
     if (target === game.gmId) throw badRequest('El GM no puede salir de su partida; bórrala si ya no la necesitas');
     if (!isGm && target !== user.id) throw forbidden();
     store.removeMember(game.id, target);
-    io.in(rooms.member(game.id, target)).socketsLeave([rooms.game(game.id), rooms.member(game.id, target)]);
+    // Primero avisamos (así el expulsado se entera), luego lo sacamos de las salas.
     broadcastMembers(game.id);
+    io.in(rooms.member(game.id, target)).socketsLeave([rooms.game(game.id), rooms.member(game.id, target)]);
     return reply.code(204).send();
   });
 

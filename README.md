@@ -5,7 +5,7 @@ Autoalojable: corre en una PC con Linux o en un celular Android con Termux.
 
 *Open-source virtual tabletop for 5e (2024 rules). Self-hostable on Linux or on Android via Termux. English summary at the end.*
 
-> **Estado:** en desarrollo, versión 0.0.1 (MVP). Todavía no está listo para jugar.
+> **Estado:** versión 0.0.1 (MVP) en pruebas. Ya se puede crear cuenta, personajes y partidas, mover tokens y tirar dados en tiempo real. La interfaz es provisional.
 
 ## Qué hará
 

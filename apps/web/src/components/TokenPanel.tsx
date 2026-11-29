@@ -1,0 +1,117 @@
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Token } from '@vtt4all/shared';
+
+interface Props {
+  tokens: Token[];
+  isGm: boolean;
+  userId: string;
+  selectedId: string | null;
+  onSelect: (tokenId: string) => void;
+  onAdd: (label: string) => Promise<void>;
+  onUpdate: (tokenId: string, changes: { hidden?: boolean; size?: number }) => Promise<void>;
+  onDelete: (tokenId: string) => Promise<void>;
+  /** Si el jugador puede colocar su personaje, el texto del botón; si no, null. */
+  placeOwn: { label: string; action: () => Promise<void> } | null;
+}
+
+const SIZES = [0.5, 1, 2, 3, 4];
+
+/** Lista de tokens activos en la escena. Diseño provisional hasta tener el definitivo. */
+export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, onUpdate, onDelete, placeOwn }: Props) {
+  const { t } = useTranslation();
+  const [label, setLabel] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<void>) {
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function handleAdd(event: FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      await onAdd(label);
+      setLabel('');
+    });
+  }
+
+  return (
+    <div className="stack">
+      <ul className="token-list">
+        {tokens.map((token) => {
+          const canDelete = isGm || token.ownerId === userId;
+          return (
+            <li key={token.id} className={token.id === selectedId ? 'token-list__item token-list__item--selected' : 'token-list__item'}>
+              <button type="button" className="token-list__name" onClick={() => onSelect(token.id)}>
+                <span className="token-dot" />
+                {token.label}
+                {token.hidden && <span className="badge">{t('tokens.hidden')}</span>}
+              </button>
+              <div className="row">
+                {isGm && (
+                  <>
+                    <select
+                      value={token.size}
+                      onChange={(e) => void run(() => onUpdate(token.id, { size: Number(e.target.value) }))}
+                      aria-label={t('tokens.size')}
+                    >
+                      {SIZES.map((size) => (
+                        <option key={size} value={size}>
+                          {size}×
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="button--small button--ghost"
+                      onClick={() => void run(() => onUpdate(token.id, { hidden: !token.hidden }))}
+                    >
+                      {token.hidden ? t('tokens.show') : t('tokens.hide')}
+                    </button>
+                  </>
+                )}
+                {canDelete && (
+                  <button
+                    type="button"
+                    className="button--small button--danger"
+                    onClick={() => void run(() => onDelete(token.id))}
+                    aria-label={t('common.delete')}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+        {tokens.length === 0 && <li className="muted">{t('tokens.empty')}</li>}
+      </ul>
+
+      {placeOwn && (
+        <button type="button" onClick={() => void run(placeOwn.action)}>
+          {placeOwn.label}
+        </button>
+      )}
+
+      {isGm && (
+        <form className="row" onSubmit={handleAdd}>
+          <input
+            required
+            maxLength={40}
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder={t('tokens.newPlaceholder')}
+            aria-label={t('tokens.newPlaceholder')}
+          />
+          <button type="submit">{t('tokens.add')}</button>
+        </form>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}

@@ -2,17 +2,168 @@
   "app": {
     "tagline": "Tablero virtual para partidas de rol 5e"
   },
-  "server": {
-    "checking": "Conectando con el servidor…",
-    "online": "Servidor en línea (v{{version}})",
-    "offline": "No se pudo conectar con el servidor"
+  "common": {
+    "loading": "Cargando…",
+    "language": "Idioma",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "delete": "Borrar",
+    "saving": "Guardando…"
   },
-  "dice": {
-    "title": "Prueba de dados",
-    "placeholder": "Ej.: 1d20+5 o 2d20kh1",
-    "roll": "Tirar",
-    "total": "Total",
-    "error": "No se pudo tirar: {{message}}"
+  "auth": {
+    "login": "Iniciar sesión",
+    "register": "Crear cuenta",
+    "createAccount": "Crear mi cuenta",
+    "logout": "Salir",
+    "email": "Correo",
+    "displayName": "Nombre visible",
+    "password": "Contraseña",
+    "passwordHint": "Mínimo 8 caracteres."
   },
-  "language": "Idioma"
+  "home": {
+    "characters": "Mis personajes",
+    "noCharacters": "Todavía no tienes personajes.",
+    "newCharacter": "Nuevo personaje",
+    "games": "Partidas",
+    "noGames": "Todavía no estás en ninguna partida.",
+    "joinGame": "Unirme a una partida",
+    "inviteCode": "Código de invitación",
+    "joinWith": "Jugar con",
+    "chooseLater": "Elegir después",
+    "join": "Unirme",
+    "createGame": "Crear una partida",
+    "gameName": "Nombre de la partida",
+    "create": "Crear",
+    "gameLimit": "Ya diriges {{max}} partidas, el máximo por cuenta.",
+    "gamesOwned_one": "Diriges {{count}} de {{max}} partidas.",
+    "gamesOwned_other": "Diriges {{count}} de {{max}} partidas."
+  },
+  "game": {
+    "youAreGm": "Eres el GM",
+    "gmIs": "GM: {{name}}",
+    "players_one": "{{count}}/{{max}} jugador",
+    "players_other": "{{count}}/{{max}} jugadores",
+    "online": "Conectado",
+    "offline": "Sin conexión",
+    "chooseCharacter": "¿Con qué personaje juegas?",
+    "noScene": "El GM todavía no ha activado ninguna escena.",
+    "noSceneGm": "Crea una escena en la pestaña GM para empezar.",
+    "tabs": {
+      "chat": "Chat y dados",
+      "tokens": "Tokens",
+      "gm": "GM"
+    }
+  },
+  "scene": {
+    "noBackground": "Escena sin imagen de fondo",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "fit": "Ajustar a la pantalla"
+  },
+  "tokens": {
+    "empty": "No hay tokens en esta escena.",
+    "hidden": "Oculto",
+    "hide": "Ocultar",
+    "show": "Mostrar",
+    "size": "Tamaño",
+    "add": "Agregar",
+    "newPlaceholder": "Nombre del token",
+    "placeMine": "Colocar a {{name}} en el mapa"
+  },
+  "gm": {
+    "invite": "Invitación",
+    "copy": "Copiar",
+    "newCode": "Nuevo código",
+    "scenes": "Escenas",
+    "active": "Activa",
+    "activate": "Activar",
+    "sceneName": "Nombre de la escena",
+    "createScene": "Crear",
+    "confirmDeleteScene": "¿Borrar la escena «{{name}}» y sus tokens?",
+    "uploadBackground": "Subir imagen de fondo",
+    "changeBackground": "Cambiar imagen de fondo",
+    "scale": "Píxeles por cada 5 pies",
+    "scaleHint": "Define el tamaño de los tokens. Un token mediano mide 5 pies.",
+    "players": "Jugadores",
+    "noPlayers": "Comparte el código para que se unan.",
+    "kick": "Expulsar",
+    "confirmKick": "¿Expulsar a {{name}} de la partida?"
+  },
+  "chat": {
+    "empty": "Sin mensajes todavía.",
+    "placeholder": "Mensaje, o /r 1d20+5 Ataque",
+    "send": "Enviar",
+    "secret": "Secreta",
+    "secretGm": "Tiradas ocultas (solo tú las ves)",
+    "secretPlayer": "Tiradas secretas (solo las ve el GM)",
+    "advantage": "Ventaja",
+    "disadvantage": "Desventaja",
+    "advShort": "Vent.",
+    "disShort": "Desv."
+  },
+  "sheet": {
+    "levelShort": "nv. {{level}}",
+    "hp": "PV",
+    "ac": "CA",
+    "initiative": "Iniciativa",
+    "speed": "Velocidad",
+    "proficiency": "Competencia",
+    "passivePerception": "Percepción pasiva",
+    "abilities": "Características",
+    "save": "Salvación",
+    "skills": "Habilidades",
+    "features": "Rasgos",
+    "originFeat": "Dote de origen",
+    "hitDie": "Dado de golpe",
+    "damage": "Quitar 1 PV",
+    "heal": "Sumar 1 PV",
+    "confirmDelete": "¿Borrar a {{name}}? No se puede deshacer."
+  },
+  "wizard": {
+    "title": "Nuevo personaje",
+    "editTitle": "Editar personaje",
+    "progress": "Progreso",
+    "save": "Guardar personaje",
+    "steps": {
+      "style": "¿Cómo te gusta jugar?",
+      "species": "Nombre y especie",
+      "class": "Clase",
+      "background": "Trasfondo",
+      "abilities": "Características",
+      "bonus": "Aumento del trasfondo",
+      "skills": "Habilidades",
+      "review": "Resumen"
+    },
+    "styleQuestion": "Elige lo que más te atrae. Te sugeriremos clases que encajan.",
+    "styleHint": "Puedes saltarte este paso.",
+    "styles": {
+      "melee": "Combatir cuerpo a cuerpo",
+      "ranged": "Atacar a distancia",
+      "magic": "Lanzar conjuros",
+      "support": "Curar y apoyar al grupo",
+      "stealth": "Sigilo y astucia"
+    },
+    "name": "Nombre del personaje",
+    "species": "Especie",
+    "speed": "Velocidad {{speed}} pies",
+    "size": "Tamaño",
+    "sizes": {
+      "small": "Pequeño",
+      "medium": "Mediano"
+    },
+    "class": "Clase",
+    "hitDie": "d{{die}}",
+    "suggested": "Sugerida",
+    "background": "Trasfondo",
+    "standardArray": "Conjunto estándar",
+    "pointBuy": "Compra por puntos",
+    "pointsSpent": "Puntos gastados: {{spent}} de {{budget}}",
+    "suggestScores": "Repartir según la clase",
+    "bonusExplain": "Tu trasfondo ({{background}}) aumenta tus características: +2 a una y +1 a otra, o +1 a las tres.",
+    "chooseSkills": "Elige {{count}} habilidades de {{class}}.",
+    "fromBackground": "trasfondo",
+    "notes": "Notas y personalidad"
+  }
 }

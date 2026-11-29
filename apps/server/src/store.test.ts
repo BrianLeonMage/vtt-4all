@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import type { CharacterInput } from '@vtt4all/shared';
+import { openDatabase, runMigrations } from './db.js';
+import { Store } from './store.js';
+
+function setup() {
+  const db = openDatabase(':memory:');
+  runMigrations(db);
+  const store = new Store(db);
+  const gm = store.createUser({ email: 'gm@example.com', displayName: 'GM', passwordHash: 'x', role: 'admin', locale: 'es' });
+  const player = store.createUser({ email: 'pj@example.com', displayName: 'PJ', passwordHash: 'x', role: 'user', locale: 'en' });
+  return { store, gm, player };
+}
+
+const character: CharacterInput = {
+  name: 'Aldric',
+  speciesId: 'human',
+  size: 'medium',
+  classId: 'fighter',
+  backgroundId: 'soldier',
+  scoreMethod: 'standard',
+  baseScores: { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+  backgroundBonus: { mode: '2-1', plus2: 'str', plus1: 'con' },
+  classSkills: ['perception', 'survival'],
+  notes: '',
+};
+
+describe('Store', () => {
+  it('las migraciones son idempotentes', () => {
+    const db = openDatabase(':memory:');
+    expect(runMigrations(db).length).toBeGreaterThan(0);
+    expect(runMigrations(db)).toEqual([]);
+  });
+
+  it('busca usuarios por correo sin distinguir mayúsculas y por sesión', () => {
+    const { store, player } = setup();
+    expect(store.findUserByEmail('PJ@EXAMPLE.COM')?.id).toBe(player.id);
+    const { token } = store.createSession(player.id);
+    expect(store.findUserBySession(token)?.id).toBe(player.id);
+    store.deleteSession(token);
+    expect(store.findUserBySession(token)).toBeUndefined();
+  });
+
+  it('crea partidas con código y miembros', () => {
+    const { store, gm, player } = setup();
+    const created = store.createCharacter(player.id, character);
+    const game = store.createGame(gm.id, 'Mesa');
+    expect(game.inviteCode).toMatch(/^[A-Z2-9]{6}$/);
+    store.addPlayer(game.id, player.id, created.id);
+    expect(store.getMemberRole(game.id, gm.id)).toBe('gm');
+    expect(store.countPlayers(game.id)).toBe(1);
+    expect(store.isCharacterInGameOf(created.id, gm.id)).toBe(true);
+    expect(store.listMembers(game.id).map((m) => m.characterName)).toEqual([null, 'Aldric']);
+  });
+
+  it('mueve tokens y el nombre sigue al personaje', () => {
+    const { store, gm, player } = setup();
+    const created = store.createCharacter(player.id, character);
+    const game = store.createGame(gm.id, 'Mesa');
+    const scene = store.createScene(game.id, 'Taberna');
+    const token = store.createToken({
+      sceneId: scene.id, characterId: created.id, ownerId: player.id, label: 'Aldric',
+      image: null, x: 10, y: 20, size: 1, hidden: false,
+    });
+    store.moveToken(token.id, 300.5, 120);
+    expect(store.findToken(token.id)).toMatchObject({ x: 300.5, y: 120, gameId: game.id });
+    store.updateCharacter(created.id, { ...character, name: 'Aldric II' });
+    expect(store.listTokens(scene.id)[0]?.label).toBe('Aldric II');
+  });
+
+  it('los jugadores no ven las tiradas secretas de otros; el GM sí', () => {
+    const { store, gm, player } = setup();
+    const game = store.createGame(gm.id, 'Mesa');
+    store.addMessage({ gameId: game.id, userId: player.id, kind: 'text', body: 'hola', roll: null, whisperTo: null });
+    store.addMessage({ gameId: game.id, userId: gm.id, kind: 'text', body: 'secreto', roll: null, whisperTo: gm.id });
+    expect(store.recentMessages(game.id, player.id, false).map((m) => m.body)).toEqual(['hola']);
+    expect(store.recentMessages(game.id, gm.id, true).map((m) => m.body)).toEqual(['hola', 'secreto']);
+  });
+
+  it('borrar la escena activa la desactiva', () => {
+    const { store, gm } = setup();
+    const game = store.createGame(gm.id, 'Mesa');
+    const scene = store.createScene(game.id, 'Cueva');
+    store.setActiveScene(game.id, scene.id);
+    store.deleteScene(scene.id);
+    expect(store.findGame(game.id)?.activeSceneId).toBeNull();
+  });
+});

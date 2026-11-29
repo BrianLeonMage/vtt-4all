@@ -2,17 +2,168 @@
   "app": {
     "tagline": "Virtual tabletop for 5e roleplaying games"
   },
-  "server": {
-    "checking": "Connecting to the server…",
-    "online": "Server online (v{{version}})",
-    "offline": "Could not connect to the server"
+  "common": {
+    "loading": "Loading…",
+    "language": "Language",
+    "back": "Back",
+    "next": "Next",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "saving": "Saving…"
   },
-  "dice": {
-    "title": "Dice test",
-    "placeholder": "e.g. 1d20+5 or 2d20kh1",
-    "roll": "Roll",
-    "total": "Total",
-    "error": "Could not roll: {{message}}"
+  "auth": {
+    "login": "Log in",
+    "register": "Sign up",
+    "createAccount": "Create my account",
+    "logout": "Log out",
+    "email": "Email",
+    "displayName": "Display name",
+    "password": "Password",
+    "passwordHint": "At least 8 characters."
   },
-  "language": "Language"
+  "home": {
+    "characters": "My characters",
+    "noCharacters": "You don't have any characters yet.",
+    "newCharacter": "New character",
+    "games": "Games",
+    "noGames": "You haven't joined any games yet.",
+    "joinGame": "Join a game",
+    "inviteCode": "Invite code",
+    "joinWith": "Play as",
+    "chooseLater": "Choose later",
+    "join": "Join",
+    "createGame": "Create a game",
+    "gameName": "Game name",
+    "create": "Create",
+    "gameLimit": "You already run {{max}} games, the limit per account.",
+    "gamesOwned_one": "You run {{count}} of {{max}} games.",
+    "gamesOwned_other": "You run {{count}} of {{max}} games."
+  },
+  "game": {
+    "youAreGm": "You are the GM",
+    "gmIs": "GM: {{name}}",
+    "players_one": "{{count}}/{{max}} player",
+    "players_other": "{{count}}/{{max}} players",
+    "online": "Connected",
+    "offline": "Offline",
+    "chooseCharacter": "Which character are you playing?",
+    "noScene": "The GM hasn't activated a scene yet.",
+    "noSceneGm": "Create a scene in the GM tab to get started.",
+    "tabs": {
+      "chat": "Chat & dice",
+      "tokens": "Tokens",
+      "gm": "GM"
+    }
+  },
+  "scene": {
+    "noBackground": "Scene without a background image",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit to screen"
+  },
+  "tokens": {
+    "empty": "No tokens in this scene.",
+    "hidden": "Hidden",
+    "hide": "Hide",
+    "show": "Show",
+    "size": "Size",
+    "add": "Add",
+    "newPlaceholder": "Token name",
+    "placeMine": "Place {{name}} on the map"
+  },
+  "gm": {
+    "invite": "Invite",
+    "copy": "Copy",
+    "newCode": "New code",
+    "scenes": "Scenes",
+    "active": "Active",
+    "activate": "Activate",
+    "sceneName": "Scene name",
+    "createScene": "Create",
+    "confirmDeleteScene": "Delete the scene \"{{name}}\" and its tokens?",
+    "uploadBackground": "Upload background image",
+    "changeBackground": "Change background image",
+    "scale": "Pixels per 5 feet",
+    "scaleHint": "Sets the token size. A Medium token is 5 feet across.",
+    "players": "Players",
+    "noPlayers": "Share the code so players can join.",
+    "kick": "Remove",
+    "confirmKick": "Remove {{name}} from the game?"
+  },
+  "chat": {
+    "empty": "No messages yet.",
+    "placeholder": "Message, or /r 1d20+5 Attack",
+    "send": "Send",
+    "secret": "Secret",
+    "secretGm": "Hidden rolls (only you see them)",
+    "secretPlayer": "Secret rolls (only the GM sees them)",
+    "advantage": "Advantage",
+    "disadvantage": "Disadvantage",
+    "advShort": "Adv.",
+    "disShort": "Dis."
+  },
+  "sheet": {
+    "levelShort": "lvl {{level}}",
+    "hp": "HP",
+    "ac": "AC",
+    "initiative": "Initiative",
+    "speed": "Speed",
+    "proficiency": "Proficiency",
+    "passivePerception": "Passive Perception",
+    "abilities": "Abilities",
+    "save": "Save",
+    "skills": "Skills",
+    "features": "Features",
+    "originFeat": "Origin feat",
+    "hitDie": "Hit die",
+    "damage": "Remove 1 HP",
+    "heal": "Add 1 HP",
+    "confirmDelete": "Delete {{name}}? This can't be undone."
+  },
+  "wizard": {
+    "title": "New character",
+    "editTitle": "Edit character",
+    "progress": "Progress",
+    "save": "Save character",
+    "steps": {
+      "style": "How do you like to play?",
+      "species": "Name and species",
+      "class": "Class",
+      "background": "Background",
+      "abilities": "Ability scores",
+      "bonus": "Background increase",
+      "skills": "Skills",
+      "review": "Summary"
+    },
+    "styleQuestion": "Pick what appeals to you most. We'll suggest classes that fit.",
+    "styleHint": "You can skip this step.",
+    "styles": {
+      "melee": "Fight up close",
+      "ranged": "Attack from range",
+      "magic": "Cast spells",
+      "support": "Heal and support the party",
+      "stealth": "Stealth and cunning"
+    },
+    "name": "Character name",
+    "species": "Species",
+    "speed": "Speed {{speed}} ft",
+    "size": "Size",
+    "sizes": {
+      "small": "Small",
+      "medium": "Medium"
+    },
+    "class": "Class",
+    "hitDie": "d{{die}}",
+    "suggested": "Suggested",
+    "background": "Background",
+    "standardArray": "Standard array",
+    "pointBuy": "Point buy",
+    "pointsSpent": "Points spent: {{spent}} of {{budget}}",
+    "suggestScores": "Assign by class",
+    "bonusExplain": "Your background ({{background}}) increases your abilities: +2 to one and +1 to another, or +1 to all three.",
+    "chooseSkills": "Choose {{count}} {{class}} skills.",
+    "fromBackground": "background",
+    "notes": "Notes and personality"
+  }
 }

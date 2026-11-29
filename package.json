@@ -18,6 +18,7 @@
     "build": "npm run build:shared && npm run build -w @vtt4all/server && npm run build -w @vtt4all/web",
     "dev": "npm run build:shared && concurrently -n server,web -c blue,magenta \"npm run dev -w @vtt4all/server\" \"npm run dev -w @vtt4all/web\"",
     "start": "node apps/server/dist/index.js",
+    "pretest": "npm run build:shared",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
