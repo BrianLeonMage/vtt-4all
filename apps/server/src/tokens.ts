@@ -40,6 +40,7 @@ export function ensurePlayerTokens({ store, io }: AppContext, gameId: string, sc
       y: centerY,
       size: 1,
       hidden: false,
+      creatureKey: null,
     });
     io.to(rooms.game(gameId)).emit('token:created', token);
   });

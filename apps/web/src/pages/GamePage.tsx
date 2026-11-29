@@ -8,6 +8,7 @@ import { GmPanel } from '../components/GmPanel';
 import { ErrorText, Layout } from '../components/Layout';
 import { SceneBoard } from '../components/SceneBoard';
 import { SheetModal } from '../components/SheetModal';
+import { StatblockModal } from '../components/StatblockModal';
 import { TokenMenu, type MenuItem } from '../components/TokenMenu';
 import { TokenPanel } from '../components/TokenPanel';
 import { api, ApiError, errorMessage } from '../lib/api';
@@ -42,6 +43,8 @@ export function GamePage() {
   const [sheetCharacterId, setSheetCharacterId] = useState<string | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const closeSheet = useCallback(() => setSheetCharacterId(null), []);
+  const [statblockKey, setStatblockKey] = useState<string | null>(null);
+  const closeStatblock = useCallback(() => setStatblockKey(null), []);
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<GameSocket | null>(null);
 
@@ -186,6 +189,10 @@ export function GamePage() {
       const characterId = menuToken.characterId;
       menuItems.push({ label: t('tokens.menu.sheet'), onSelect: () => setSheetCharacterId(characterId) });
     }
+    if (isGm && menuToken.creatureKey) {
+      const creatureKey = menuToken.creatureKey;
+      menuItems.push({ label: t('tokens.menu.statblock'), onSelect: () => setStatblockKey(creatureKey) });
+    }
     if (isGm) {
       menuItems.push({
         label: menuToken.hidden ? t('tokens.show') : t('tokens.hide'),
@@ -300,8 +307,8 @@ export function GamePage() {
                     selectedId={selectedId}
                     onSelect={setSelectedId}
                     placeOwn={placeOwn}
-                    onAdd={async (label) => {
-                      await api(`/api/scenes/${scene.id}/tokens`, { body: { label, ...sceneCenter() } });
+                    onAdd={async (token) => {
+                      await api(`/api/scenes/${scene.id}/tokens`, { body: { ...token, ...sceneCenter() } });
                     }}
                     onUpdate={async (tokenId, changes) => {
                       await api(`/api/tokens/${tokenId}`, { method: 'PATCH', body: changes });
@@ -332,6 +339,7 @@ export function GamePage() {
       {menu && menuToken && menuItems.length > 0 && (
         <TokenMenu x={menu.x} y={menu.y} title={menuToken.label} items={menuItems} onClose={closeMenu} />
       )}
+      {statblockKey && <StatblockModal creatureKey={statblockKey} onClose={closeStatblock} />}
       {sheetCharacterId && <SheetModal characterId={sheetCharacterId} userId={user.id} isGm={isGm} onClose={closeSheet} />}
     </Layout>
   );

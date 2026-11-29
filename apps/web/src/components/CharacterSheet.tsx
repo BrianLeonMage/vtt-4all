@@ -12,6 +12,10 @@ import {
   formatModifier,
   type CharacterDetail,
   type CharacterExtras,
+  type CompendiumItem,
+  type CompendiumItemSummary,
+  type CompendiumSpell,
+  type CompendiumSpellSummary,
   type Currency,
   type InventoryItem,
   type SpellEntry,
@@ -19,6 +23,8 @@ import {
 } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
 import { useLoc } from '../lib/loc';
+import { CompendiumSearch } from './CompendiumSearch';
+import { RichText } from './RichText';
 
 type Tab = 'sheet' | 'inventory' | 'spells';
 
@@ -33,6 +39,41 @@ interface Props {
 
 const newId = () => globalThis.crypto.randomUUID();
 const COINS: (keyof Currency)[] = ['cp', 'sp', 'ep', 'gp', 'pp'];
+
+/** Texto de notas para un conjuro del compendio. */
+function spellNotes(spell: CompendiumSpell): string {
+  const components = [spell.components.v && 'V', spell.components.s && 'S', spell.components.m && `M (${spell.components.material ?? '…'})`]
+    .filter(Boolean)
+    .join(', ');
+  const header = [
+    `**Casting Time:** ${spell.castingTime}${spell.ritual ? ' (ritual)' : ''}`,
+    `**Range:** ${spell.range}`,
+    `**Components:** ${components}`,
+    `**Duration:** ${spell.concentration ? 'Concentration, ' : ''}${spell.duration}`,
+  ].join('\n');
+  return [header, spell.desc, spell.higherLevel ? `**Using a Higher-Level Spell Slot.** ${spell.higherLevel}` : '']
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** Texto de notas para un objeto del compendio. */
+function itemNotes(item: CompendiumItem): string {
+  const lines: string[] = [];
+  if (item.weapon) {
+    const range = item.weapon.range ? ` · ${item.weapon.range}/${item.weapon.longRange ?? item.weapon.range} ft.` : '';
+    lines.push(`**${item.weapon.damage} ${item.weapon.damageType}**${range}${item.weapon.properties.length ? ` · ${item.weapon.properties.join(', ')}` : ''}`);
+  }
+  if (item.armor) {
+    const dex = item.armor.addDex ? (item.armor.dexCap !== null ? ` + Dex (max ${item.armor.dexCap})` : ' + Dex') : '';
+    const extra = [item.armor.strength ? `Str ${item.armor.strength}` : '', item.armor.stealthDisadvantage ? 'Stealth disadvantage' : '']
+      .filter(Boolean)
+      .join(' · ');
+    lines.push(`**AC ${item.armor.acBase}${dex}**${extra ? ` · ${extra}` : ''}`);
+  }
+  if (item.rarity) lines.push(`_${item.rarity}${item.attunement ? `, ${item.attunement}` : ''}_`);
+  if (item.desc) lines.push(item.desc);
+  return lines.join('\n\n');
+}
 
 /** Hoja de personaje con pestañas. Se usa en su página y dentro de la partida. */
 export function CharacterSheet({ character, canEdit, canEditHp, onChange }: Props) {
@@ -211,6 +252,17 @@ function InventoryTab({
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [weight, setWeight] = useState(0);
+  const [showCompendium, setShowCompendium] = useState(false);
+  const [kind, setKind] = useState<CompendiumItem['kind'] | ''>('');
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  async function addFromCompendium(summary: CompendiumItemSummary) {
+    const item = await api<CompendiumItem>(`/api/compendium/items/${summary.key}`);
+    onItems([
+      ...inventory,
+      { id: newId(), name: item.name, quantity: 1, weight: item.weight, equipped: false, notes: itemNotes(item), ref: item.key },
+    ]);
+  }
 
   const updateItem = (id: string, changes: Partial<InventoryItem>) =>
     onItems(inventory.map((item) => (item.id === id ? { ...item, ...changes } : item)));
@@ -308,6 +360,17 @@ function InventoryTab({
                   }}
                 />
               </label>
+              {item.notes && (
+                <button
+                  type="button"
+                  className="button--small button--ghost"
+                  aria-expanded={expanded === item.id}
+                  onClick={() => setExpanded(expanded === item.id ? null : item.id)}
+                  aria-label={t('sheet.details')}
+                >
+                  ⓘ
+                </button>
+              )}
               {canEdit && (
                 <button
                   type="button"
@@ -317,6 +380,11 @@ function InventoryTab({
                 >
                   ✕
                 </button>
+              )}
+              {expanded === item.id && (
+                <div className="entry__notes">
+                  <RichText text={item.notes} />
+                </div>
               )}
             </li>
           ))}
@@ -347,6 +415,31 @@ function InventoryTab({
             </button>
           </form>
         )}
+
+        {canEdit && (
+          <button type="button" className="button--ghost" onClick={() => setShowCompendium(!showCompendium)}>
+            {showCompendium ? t('compendium.hide') : t('compendium.searchItems')}
+          </button>
+        )}
+        {canEdit && showCompendium && (
+          <CompendiumSearch<CompendiumItemSummary>
+            kind="items"
+            params={{ kind: kind || undefined }}
+            filters={
+              <select value={kind} onChange={(e) => setKind(e.target.value as CompendiumItem['kind'] | '')} aria-label={t('compendium.kind')}>
+                <option value="">{t('compendium.allKinds')}</option>
+                {(['gear', 'weapon', 'armor', 'magic'] as const).map((value) => (
+                  <option key={value} value={value}>
+                    {t(`compendium.kinds.${value}`)}
+                  </option>
+                ))}
+              </select>
+            }
+            describe={(entry) => [entry.rarity ?? entry.category, entry.weight ? `${entry.weight} lb` : ''].filter(Boolean).join(' · ')}
+            onPick={addFromCompendium}
+            pickLabel={t('sheet.add')}
+          />
+        )}
       </section>
     </div>
   );
@@ -363,6 +456,18 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
   const [level, setLevel] = useState(0);
   const [school, setSchool] = useState<SpellSchool | ''>('');
   const [notes, setNotes] = useState('');
+  const [showCompendium, setShowCompendium] = useState(false);
+  const [filterLevel, setFilterLevel] = useState<number | ''>('');
+  const [onlyMyClass, setOnlyMyClass] = useState(true);
+
+  async function addFromCompendium(summary: CompendiumSpellSummary) {
+    const spell = await api<CompendiumSpell>(`/api/compendium/spells/${summary.key}`);
+    const knownSchool = (SPELL_SCHOOL_IDS as string[]).includes(spell.school) ? (spell.school as SpellSchool) : null;
+    onSpells([
+      ...spells,
+      { id: newId(), name: spell.name, level: spell.level, school: knownSchool, prepared: spell.level === 0, notes: spellNotes(spell), ref: spell.key },
+    ]);
+  }
 
   const levels = [...new Set(spells.map((spell) => spell.level))].sort((a, b) => a - b);
   const levelName = (value: number) => (value === 0 ? t('sheet.cantrips') : t('sheet.spellLevel', { level: value }));
@@ -421,7 +526,7 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
                       <strong>{spell.name}</strong>
                       {spell.school && <span className="muted"> · {loc(SPELL_SCHOOLS[spell.school])}</span>}
                     </summary>
-                    {spell.notes ? <p className="pre">{spell.notes}</p> : <p className="muted">{t('sheet.noNotes')}</p>}
+                    {spell.notes ? <RichText text={spell.notes} /> : <p className="muted">{t('sheet.noNotes')}</p>}
                   </details>
                   {canEdit && (
                     <button
@@ -439,6 +544,41 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
         </section>
       ))}
       {spells.length === 0 && <p className="muted">{t('sheet.noSpells')}</p>}
+
+      {canEdit && (
+        <button type="button" className="button--ghost" onClick={() => setShowCompendium(!showCompendium)}>
+          {showCompendium ? t('compendium.hide') : t('compendium.searchSpells')}
+        </button>
+      )}
+      {canEdit && showCompendium && (
+        <CompendiumSearch<CompendiumSpellSummary>
+          kind="spells"
+          params={{ level: filterLevel === '' ? undefined : filterLevel, class: onlyMyClass ? character.data.classId : undefined }}
+          filters={
+            <>
+              <select
+                value={filterLevel}
+                onChange={(e) => setFilterLevel(e.target.value === '' ? '' : Number(e.target.value))}
+                aria-label={t('sheet.level')}
+              >
+                <option value="">{t('compendium.allLevels')}</option>
+                {Array.from({ length: 10 }, (_, value) => (
+                  <option key={value} value={value}>
+                    {levelName(value)}
+                  </option>
+                ))}
+              </select>
+              <label className="chip">
+                <input type="checkbox" checked={onlyMyClass} onChange={(e) => setOnlyMyClass(e.target.checked)} />
+                {t('compendium.onlyMyClass')}
+              </label>
+            </>
+          }
+          describe={(entry) => `${levelName(entry.level)} · ${entry.school}${entry.concentration ? ' · C' : ''}${entry.ritual ? ' · R' : ''}`}
+          onPick={addFromCompendium}
+          pickLabel={t('sheet.add')}
+        />
+      )}
 
       {canEdit && (
         <form className="card stack" onSubmit={addSpell}>

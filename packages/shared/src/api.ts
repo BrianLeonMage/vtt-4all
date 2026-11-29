@@ -107,6 +107,8 @@ export const createTokenSchema = z.object({
   y: z.number().finite(),
   size: z.number().min(0.25).max(10).default(1),
   hidden: z.boolean().default(false),
+  /** Criatura del compendio (bestiario del GM). */
+  creatureKey: z.string().max(80).nullable().optional(),
 });
 
 export interface SceneSummary {
@@ -129,6 +131,7 @@ export interface Token {
   y: number;
   size: number;
   hidden: boolean;
+  creatureKey: string | null;
 }
 
 export interface SceneDetail extends SceneSummary {

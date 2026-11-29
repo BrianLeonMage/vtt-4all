@@ -3,6 +3,7 @@ import type { Server } from 'socket.io';
 import type { ClientToServerEvents, PublicUser, ServerToClientEvents } from '@vtt4all/shared';
 import type { config as appConfig } from './config.js';
 import { forbidden, notFound, unauthorized } from './lib/errors.js';
+import type { Compendium } from './compendium.js';
 import type { Store, StoredGame } from './store.js';
 
 export interface SocketData {
@@ -17,6 +18,7 @@ export interface AppContext {
   store: Store;
   config: typeof appConfig;
   io: IoServer;
+  compendium: Compendium;
 }
 
 declare module 'fastify' {

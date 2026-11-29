@@ -13,7 +13,7 @@ Autoalojable: corre en una PC con Linux o en un celular Android con Termux.
 - Partidas con hasta 10 jugadores y 10 escenas, unirse con un código.
 - Mapa con tokens que se mueven libremente, sin cuadrícula.
 - Chat y tiradas de dados en tiempo real, calculadas en el servidor.
-- Contenido del SRD 5.2 vía [Open5e](https://open5e.com).
+- Compendio del SRD 5.2 vía [Open5e](https://open5e.com), guardado en el proyecto (funciona sin internet).
 - Importar personajes y conjuros desde el JSON de Forge VTT / Foundry (dnd5e).
 - Homebrew del GM e IA local opcional con [Ollama](https://ollama.com).
 - Español e inglés.
@@ -48,6 +48,7 @@ Otros comandos:
 | `npm run build` | Compila `shared`, servidor y cliente |
 | `npm start` | Arranca el servidor ya compilado, que también sirve el cliente |
 | `npm run format` | Da formato con Prettier |
+| `npm run srd:import` | Vuelve a descargar el SRD 5.2 de Open5e a `content/srd-2024` |
 
 ## Instalar en Linux o Termux
 

@@ -75,6 +75,7 @@ interface TokenRow {
   y: number;
   size: number;
   hidden: number;
+  creature_key: string | null;
 }
 
 interface MessageRow {
@@ -145,6 +146,7 @@ const toToken = (row: TokenRow): Token => ({
   y: row.y,
   size: row.size,
   hidden: row.hidden === 1,
+  creatureKey: row.creature_key ?? null,
 });
 
 const toMessage = (row: MessageRow): ChatMessage => ({
@@ -489,8 +491,8 @@ export class Store {
   createToken(input: Omit<Token, 'id'>): Token {
     const id = newId();
     this.run(
-      `INSERT INTO tokens (id, scene_id, character_id, owner_id, label, image, x, y, size, hidden)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO tokens (id, scene_id, character_id, owner_id, label, image, x, y, size, hidden, creature_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.sceneId,
       input.characterId,
@@ -501,6 +503,7 @@ export class Store {
       input.y,
       input.size,
       input.hidden ? 1 : 0,
+      input.creatureKey,
     );
     return this.publicToken(id);
   }

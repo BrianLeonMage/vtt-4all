@@ -150,6 +150,9 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
       throw forbidden('Solo el GM puede crear tokens sin personaje');
     }
 
+    const creatureKey = isGm && !characterId ? input.creatureKey ?? null : null;
+    if (creatureKey && !ctx.compendium.creature(creatureKey)) throw badRequest('Criatura no encontrada en el compendio');
+
     const token = store.createToken({
       sceneId: scene.id,
       characterId,
@@ -160,6 +163,7 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
       y: input.y,
       size: input.size,
       hidden: isGm ? input.hidden : false,
+      creatureKey,
     });
     emitTokenCreated(game, token);
     return reply.code(201).send(token);

@@ -51,7 +51,9 @@ export const inventoryItemSchema = z.object({
   /** Peso unitario en libras. */
   weight: z.number().min(0).max(9999).default(0),
   equipped: z.boolean().default(false),
-  notes: z.string().max(1000).default(''),
+  notes: z.string().max(4000).default(''),
+  /** Clave del objeto en el compendio, si se agregó desde ahí. */
+  ref: z.string().max(80).optional(),
 });
 export type InventoryItem = z.infer<typeof inventoryItemSchema>;
 
@@ -67,7 +69,9 @@ export const spellEntrySchema = z.object({
   level: z.number().int().min(0).max(9),
   school: z.enum(SPELL_SCHOOL_IDS as [SpellSchool, ...SpellSchool[]]).nullable().default(null),
   prepared: z.boolean().default(false),
-  notes: z.string().max(2000).default(''),
+  notes: z.string().max(6000).default(''),
+  /** Clave del conjuro en el compendio, si se agregó desde ahí. */
+  ref: z.string().max(80).optional(),
 });
 export type SpellEntry = z.infer<typeof spellEntrySchema>;
 

@@ -23,7 +23,8 @@
     "test:watch": "vitest",
     "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "srd:import": "bash scripts/srd-import.sh"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

@@ -6,7 +6,15 @@ Todo el código de este repositorio está bajo licencia [MIT](../LICENSE).
 
 ## Reglas (SRD 5.2)
 
-Vtt-4all usa el System Reference Document 5.2 (SRD 5.2), obtenido a través de [Open5e](https://open5e.com).
+Vtt-4all usa el System Reference Document 5.2 (SRD 5.2), obtenido a través de [Open5e](https://open5e.com) ([open5e-api](https://github.com/open5e/open5e-api)).
+
+El contenido vive en `content/srd-2024/` (conjuros, objetos, criaturas, dotes y condiciones), en inglés. El servidor lo lee de ahí, sin conectarse a internet. Para regenerarlo cuando Open5e publique correcciones:
+
+```bash
+npm run srd:import
+```
+
+Las traducciones al español llegarán más adelante.
 
 > This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 

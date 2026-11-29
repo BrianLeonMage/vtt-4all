@@ -75,8 +75,11 @@
     "placeMine": "Colocar a {{name}} en el mapa",
     "menu": {
       "sheet": "Ver hoja de personaje",
-      "remove": "Quitar del mapa"
-    }
+      "remove": "Quitar del mapa",
+      "statblock": "Ver estadísticas"
+    },
+    "addHidden": "Agregar ocultos",
+    "fromBestiary": "Agregar desde el bestiario"
   },
   "gm": {
     "invite": "Invitación",
@@ -164,7 +167,8 @@
     "spellName": "Nombre del conjuro",
     "level": "Nivel",
     "school": "Escuela",
-    "spellNotes": "Descripción, alcance, duración…"
+    "spellNotes": "Descripción, alcance, duración…",
+    "details": "Ver detalles"
   },
   "wizard": {
     "title": "Nuevo personaje",
@@ -210,5 +214,37 @@
     "chooseSkills": "Elige {{count}} habilidades de {{class}}.",
     "fromBackground": "trasfondo",
     "notes": "Notas y personalidad"
+  },
+  "compendium": {
+    "search": "Buscar…",
+    "noResults": "Sin resultados.",
+    "attribution": "Contenido del SRD 5.2 (CC-BY-4.0) vía Open5e. En inglés por ahora.",
+    "hide": "Cerrar búsqueda",
+    "searchItems": "Buscar en el compendio",
+    "searchSpells": "Buscar en el compendio",
+    "kind": "Tipo",
+    "allKinds": "Todos",
+    "kinds": {
+      "gear": "Equipo",
+      "weapon": "Armas",
+      "armor": "Armaduras",
+      "magic": "Mágicos"
+    },
+    "allLevels": "Todos los niveles",
+    "onlyMyClass": "Solo de mi clase",
+    "statblock": "Estadísticas",
+    "vulnerabilities": "Vulnerabilidades",
+    "resistances": "Resistencias",
+    "immunities": "Inmunidades",
+    "conditionImmunities": "Inmune a estados",
+    "senses": "Sentidos",
+    "languages": "Idiomas",
+    "traits": "Rasgos",
+    "actionTypes": {
+      "ACTION": "Acciones",
+      "BONUS_ACTION": "Acciones adicionales",
+      "REACTION": "Reacciones",
+      "LEGENDARY_ACTION": "Acciones legendarias"
+    }
   }
 }

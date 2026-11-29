@@ -1,6 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Token } from '@vtt4all/shared';
+import { CREATURE_TOKEN_SIZE, type CompendiumCreatureSummary, type Token } from '@vtt4all/shared';
+import { CompendiumSearch } from './CompendiumSearch';
+
+export interface NewToken {
+  label: string;
+  creatureKey?: string;
+  size?: number;
+  hidden?: boolean;
+}
 
 interface Props {
   tokens: Token[];
@@ -8,7 +16,7 @@ interface Props {
   userId: string;
   selectedId: string | null;
   onSelect: (tokenId: string) => void;
-  onAdd: (label: string) => Promise<void>;
+  onAdd: (token: NewToken) => Promise<void>;
   onUpdate: (tokenId: string, changes: { hidden?: boolean; size?: number }) => Promise<void>;
   onDelete: (tokenId: string) => Promise<void>;
   /** Si el jugador puede colocar su personaje, el texto del botón; si no, null. */
@@ -22,6 +30,8 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
   const { t } = useTranslation();
   const [label, setLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [showBestiary, setShowBestiary] = useState(false);
+  const [addHidden, setAddHidden] = useState(false);
 
   async function run(action: () => Promise<void>) {
     setError(null);
@@ -35,7 +45,7 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
   async function handleAdd(event: FormEvent) {
     event.preventDefault();
     await run(async () => {
-      await onAdd(label);
+      await onAdd({ label, hidden: addHidden });
       setLabel('');
     });
   }
@@ -101,6 +111,13 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
       )}
 
       {isGm && (
+        <label className="chat__secret">
+          <input type="checkbox" checked={addHidden} onChange={(e) => setAddHidden(e.target.checked)} />
+          {t('tokens.addHidden')}
+        </label>
+      )}
+
+      {isGm && (
         <form className="row" onSubmit={handleAdd}>
           <input
             required
@@ -112,6 +129,22 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
           />
           <button type="submit">{t('tokens.add')}</button>
         </form>
+      )}
+
+      {isGm && (
+        <button type="button" className="button--ghost" onClick={() => setShowBestiary(!showBestiary)}>
+          {showBestiary ? t('compendium.hide') : t('tokens.fromBestiary')}
+        </button>
+      )}
+      {isGm && showBestiary && (
+        <CompendiumSearch<CompendiumCreatureSummary>
+          kind="creatures"
+          describe={(entry) => `${entry.size} ${entry.type} · CR ${entry.challenge} · ${entry.hitPoints} HP`}
+          onPick={(entry) =>
+            onAdd({ label: entry.name, creatureKey: entry.key, size: CREATURE_TOKEN_SIZE[entry.size] ?? 1, hidden: addHidden })
+          }
+          pickLabel={t('tokens.add')}
+        />
       )}
       {error && <p className="error">{error}</p>}
     </div>

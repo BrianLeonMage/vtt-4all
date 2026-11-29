@@ -10,7 +10,7 @@ Flujo completo: me registro → creo un personaje → creo una partida → mi am
 | 2 | Servidor y base de datos: Fastify, SQLite, migraciones | ✅ |
 | 3 | Cuentas: registro, inicio de sesión, sesión con cookie; el primer usuario es admin | ✅ |
 | 4 | Idiomas: i18next con español e inglés | ✅ (los mensajes de validación de reglas siguen solo en español) |
-| 5 | Datos del SRD 5.2 empaquetados con el release | 🟡 datos mínimos para nivel 1 en `shared/src/srd.ts`; falta Open5e |
+| 5 | Datos del SRD 5.2 empaquetados con el release | ✅ compendio local de Open5e en `content/srd-2024` (en inglés) |
 | 6 | Personajes: cuestionario, hoja básica, máximo 10 por cuenta | ✅ |
 | 7 | Partidas: crear (máx. 2), unirse con código, máx. 10 jugadores, roles | ✅ |
 | 8 | Tiempo real: salas, chat y dados calculados en el servidor | ✅ |
@@ -22,7 +22,9 @@ También en el MVP:
 - Menú contextual del token (clic derecho o mantener presionado) para abrir la hoja.
 - Hoja con pestañas: hoja de personaje, inventario (objetos, peso y monedas) y conjuros (anotados a mano, con CD y ataque calculados).
 
-Fuera del MVP: editor de escenas completo, dados 3D, subir de nivel, combate, homebrew, catálogo de conjuros de Open5e e IA.
+- Compendio SRD 5.2 local: buscar y agregar conjuros y objetos a la hoja; bestiario del GM con estadísticas de criaturas.
+
+Fuera del MVP: editor de escenas completo, dados 3D, subir de nivel, combate, homebrew, traducción del compendio e IA.
 
 ## Después del MVP
 

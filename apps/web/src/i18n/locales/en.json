@@ -75,8 +75,11 @@
     "placeMine": "Place {{name}} on the map",
     "menu": {
       "sheet": "View character sheet",
-      "remove": "Remove from map"
-    }
+      "remove": "Remove from map",
+      "statblock": "View stat block"
+    },
+    "addHidden": "Add hidden",
+    "fromBestiary": "Add from bestiary"
   },
   "gm": {
     "invite": "Invite",
@@ -164,7 +167,8 @@
     "spellName": "Spell name",
     "level": "Level",
     "school": "School",
-    "spellNotes": "Description, range, duration…"
+    "spellNotes": "Description, range, duration…",
+    "details": "Show details"
   },
   "wizard": {
     "title": "New character",
@@ -210,5 +214,37 @@
     "chooseSkills": "Choose {{count}} {{class}} skills.",
     "fromBackground": "background",
     "notes": "Notes and personality"
+  },
+  "compendium": {
+    "search": "Search…",
+    "noResults": "No results.",
+    "attribution": "SRD 5.2 content (CC-BY-4.0) via Open5e.",
+    "hide": "Close search",
+    "searchItems": "Search the compendium",
+    "searchSpells": "Search the compendium",
+    "kind": "Type",
+    "allKinds": "All",
+    "kinds": {
+      "gear": "Gear",
+      "weapon": "Weapons",
+      "armor": "Armor",
+      "magic": "Magic"
+    },
+    "allLevels": "All levels",
+    "onlyMyClass": "Only my class",
+    "statblock": "Stat block",
+    "vulnerabilities": "Vulnerabilities",
+    "resistances": "Resistances",
+    "immunities": "Immunities",
+    "conditionImmunities": "Condition immunities",
+    "senses": "Senses",
+    "languages": "Languages",
+    "traits": "Traits",
+    "actionTypes": {
+      "ACTION": "Actions",
+      "BONUS_ACTION": "Bonus actions",
+      "REACTION": "Reactions",
+      "LEGENDARY_ACTION": "Legendary actions"
+    }
   }
 }

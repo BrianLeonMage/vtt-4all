@@ -1,0 +1,134 @@
+/**
+ * Tipos del compendio: el contenido del SRD 5.2 importado de Open5e
+ * (scripts/import-open5e.mjs) y guardado en content/srd-2024.
+ *
+ * El texto está en inglés por ahora; las traducciones llegarán después.
+ */
+import type { AbilityKey } from './types.js';
+
+export interface CompendiumMeta {
+  document: string;
+  name: string;
+  license: string;
+  attribution: string;
+  source: string;
+  importedAt: string;
+  counts: Record<string, number>;
+}
+
+export interface CompendiumSpell {
+  key: string;
+  name: string;
+  level: number;
+  school: string;
+  castingTime: string;
+  ritual: boolean;
+  concentration: boolean;
+  range: string;
+  components: { v: boolean; s: boolean; m: boolean; material: string | null };
+  duration: string;
+  /** Claves de clase de Vtt-4all, p. ej. "wizard". */
+  classes: string[];
+  desc: string;
+  higherLevel: string | null;
+  attack: boolean;
+  save: AbilityKey | null;
+  damage: string | null;
+  damageTypes: string[];
+}
+
+export type CompendiumSpellSummary = Pick<CompendiumSpell, 'key' | 'name' | 'level' | 'school' | 'classes' | 'ritual' | 'concentration'>;
+
+export interface CompendiumItem {
+  key: string;
+  name: string;
+  kind: 'gear' | 'weapon' | 'armor' | 'magic';
+  category: string;
+  /** En piezas de oro. */
+  cost: number;
+  /** En libras. */
+  weight: number;
+  desc: string;
+  rarity: string | null;
+  attunement: string | null;
+  weapon: {
+    damage: string;
+    damageType: string;
+    simple: boolean;
+    range: number | null;
+    longRange: number | null;
+    properties: string[];
+  } | null;
+  armor: {
+    acBase: number;
+    addDex: boolean;
+    dexCap: number | null;
+    stealthDisadvantage: boolean;
+    strength: number | null;
+  } | null;
+}
+
+export type CompendiumItemSummary = Pick<CompendiumItem, 'key' | 'name' | 'kind' | 'category' | 'weight' | 'cost' | 'rarity'>;
+
+export interface CompendiumCreatureAction {
+  name: string;
+  desc: string;
+  /** ACTION, BONUS_ACTION, REACTION, LEGENDARY_ACTION… */
+  type: string;
+  legendaryCost: number | null;
+}
+
+export interface CompendiumCreature {
+  key: string;
+  name: string;
+  size: string;
+  type: string;
+  alignment: string;
+  armorClass: number;
+  armorDetail: string;
+  hitPoints: number;
+  hitDice: string | null;
+  initiative: number | null;
+  speed: Partial<Record<'walk' | 'fly' | 'swim' | 'climb' | 'burrow', number>> & { hover?: boolean };
+  abilities: Record<AbilityKey, number>;
+  saves: Partial<Record<AbilityKey, number>>;
+  skills: Record<string, number>;
+  senses: string;
+  passivePerception: number | null;
+  languages: string;
+  /** "1/4", "10"… */
+  challenge: string;
+  vulnerabilities: string;
+  resistances: string;
+  immunities: string;
+  conditionImmunities: string;
+  traits: { name: string; desc: string }[];
+  actions: CompendiumCreatureAction[];
+}
+
+export type CompendiumCreatureSummary = Pick<CompendiumCreature, 'key' | 'name' | 'size' | 'type' | 'challenge' | 'hitPoints' | 'armorClass'>;
+
+export interface CompendiumFeat {
+  key: string;
+  name: string;
+  type: string;
+  prerequisite: string;
+  desc: string;
+  benefits: { name: string; desc: string }[];
+}
+
+export interface CompendiumCondition {
+  key: string;
+  name: string;
+  desc: string;
+}
+
+/** Tamaño del token (en casillas de 5 pies) según el tamaño de la criatura. */
+export const CREATURE_TOKEN_SIZE: Record<string, number> = {
+  tiny: 0.5,
+  small: 1,
+  medium: 1,
+  large: 2,
+  huge: 3,
+  gargantuan: 4,
+};

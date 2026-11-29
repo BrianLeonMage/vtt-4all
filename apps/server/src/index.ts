@@ -2,13 +2,17 @@ import { buildApp } from './app.js';
 import { config, ensureDataDirs } from './config.js';
 import { openDatabase, runMigrations } from './db.js';
 import { Store } from './store.js';
+import { Compendium } from './compendium.js';
 
 ensureDataDirs();
 const db = openDatabase(config.databaseFile);
 const applied = runMigrations(db);
 const store = new Store(db);
 
-const { app, io, version } = await buildApp(store, config);
+const compendium = new Compendium();
+const { app, io, version } = await buildApp(store, config, compendium);
+if (compendium.meta) app.log.info({ counts: compendium.meta.counts }, 'Compendio SRD 5.2 cargado');
+else app.log.warn('No se encontró el compendio en content/srd-2024; ejecuta npm run srd:import');
 if (applied.length > 0) app.log.info({ applied }, 'Migraciones aplicadas');
 const expired = store.deleteExpiredSessions();
 if (expired > 0) app.log.info({ expired }, 'Sesiones vencidas borradas');

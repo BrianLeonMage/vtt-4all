@@ -63,7 +63,7 @@ describe('Store', () => {
     const scene = store.createScene(game.id, 'Taberna');
     const token = store.createToken({
       sceneId: scene.id, characterId: created.id, ownerId: player.id, label: 'Aldric',
-      image: null, x: 10, y: 20, size: 1, hidden: false,
+      image: null, x: 10, y: 20, size: 1, hidden: false, creatureKey: null,
     });
     store.moveToken(token.id, 300.5, 120);
     expect(store.findToken(token.id)).toMatchObject({ x: 300.5, y: 120, gameId: game.id });
@@ -86,12 +86,12 @@ describe('Store', () => {
     const game = store.createGame(gm.id, 'Mesa');
     const [a, b] = [store.createScene(game.id, 'A'), store.createScene(game.id, 'B')];
     for (const scene of [a, b]) {
-      store.createToken({ sceneId: scene.id, characterId: created.id, ownerId: player.id, label: 'Aldric', image: null, x: 0, y: 0, size: 1, hidden: false });
+      store.createToken({ sceneId: scene.id, characterId: created.id, ownerId: player.id, label: 'Aldric', image: null, x: 0, y: 0, size: 1, hidden: false, creatureKey: null });
     }
-    store.createToken({ sceneId: a.id, characterId: null, ownerId: null, label: 'Goblin', image: null, x: 0, y: 0, size: 1, hidden: false });
+    store.createToken({ sceneId: a.id, characterId: null, ownerId: null, label: 'Goblin', image: null, x: 0, y: 0, size: 1, hidden: false, creatureKey: null });
     expect(store.deleteCharacterTokensInGame(game.id, created.id)).toHaveLength(2);
     expect(store.listTokens(a.id).map((t) => t.label)).toEqual(['Goblin']);
-    store.createToken({ sceneId: b.id, characterId: created.id, ownerId: player.id, label: 'Aldric', image: null, x: 0, y: 0, size: 1, hidden: false });
+    store.createToken({ sceneId: b.id, characterId: created.id, ownerId: player.id, label: 'Aldric', image: null, x: 0, y: 0, size: 1, hidden: false, creatureKey: null });
     expect(store.deleteOwnerTokensInGame(game.id, player.id)).toEqual([{ tokenId: expect.any(String), sceneId: b.id }]);
   });
 
