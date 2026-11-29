@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CREATURE_TOKEN_SIZE, type CompendiumCreatureSummary, type Token } from '@vtt4all/shared';
 import { CompendiumSearch } from './CompendiumSearch';
+import { useCompendiumLabels } from '../lib/compendium';
 
 export interface NewToken {
   label: string;
@@ -32,6 +33,7 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
   const [error, setError] = useState<string | null>(null);
   const [showBestiary, setShowBestiary] = useState(false);
   const [addHidden, setAddHidden] = useState(false);
+  const labels = useCompendiumLabels();
 
   async function run(action: () => Promise<void>) {
     setError(null);
@@ -139,7 +141,9 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
       {isGm && showBestiary && (
         <CompendiumSearch<CompendiumCreatureSummary>
           kind="creatures"
-          describe={(entry) => `${entry.size} ${entry.type} · CR ${entry.challenge} · ${entry.hitPoints} HP`}
+          describe={(entry) =>
+            `${labels.size(entry.size)} · ${entry.type} · ${t('compendium.cr')} ${entry.challenge} · ${entry.hitPoints} ${t('sheet.hp')}`
+          }
           onPick={(entry) =>
             onAdd({ label: entry.name, creatureKey: entry.key, size: CREATURE_TOKEN_SIZE[entry.size] ?? 1, hidden: addHidden })
           }

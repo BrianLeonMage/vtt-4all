@@ -14,7 +14,20 @@ El contenido vive en `content/srd-2024/` (conjuros, objetos, criaturas, dotes y 
 npm run srd:import
 ```
 
-Las traducciones al español llegarán más adelante.
+### Versión en español
+
+`content/srd-2024/es/` contiene la traducción al español, que se muestra cuando la interfaz está en español. Lo que no está traducido aparece en inglés.
+
+- Conjuros, objetos, criaturas y dotes: [traducción comunitaria del SRD 5.2.1](https://github.com/foundryvtt-sinregistrar/translate-dnd5e-sdr2-es) de BSMasacre, bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La adaptamos al formato de Vtt-4all: quitamos las notas propias de Foundry y completamos con los valores del SRD en inglés (CD, daño, áreas) las partes que Foundry calcula al vuelo.
+- Estados y algunos términos (propiedades de armas, alineamientos, sentidos): traducción del proyecto Vtt-4all.
+
+Para regenerarla:
+
+```bash
+npm run srd:import-es
+```
+
+Cubre 339/339 conjuros, 331/331 criaturas, 17/17 dotes, 15/15 estados y 803/963 objetos (faltan sobre todo variantes de armas mágicas). En las criaturas, unas 230 de 1318 acciones y rasgos siguen en inglés porque dependen de datos que la traducción no incluye.
 
 > This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 

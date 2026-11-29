@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, errorMessage } from '../lib/api';
+import { useCompendiumLang } from '../lib/compendium';
 
 interface Props<T extends { key: string; name: string }> {
   /** spells, items o creatures */
@@ -28,7 +29,8 @@ export function CompendiumSearch<T extends { key: string; name: string }>({
   const [results, setResults] = useState<T[] | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const paramsKey = JSON.stringify(params);
+  const lang = useCompendiumLang();
+  const paramsKey = JSON.stringify({ ...params, lang });
 
   useEffect(() => {
     const search = new URLSearchParams();

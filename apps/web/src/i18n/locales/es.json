@@ -218,7 +218,7 @@
   "compendium": {
     "search": "Buscar…",
     "noResults": "Sin resultados.",
-    "attribution": "Contenido del SRD 5.2 (CC-BY-4.0) vía Open5e. En inglés por ahora.",
+    "attribution": "Contenido del SRD 5.2 (CC-BY-4.0) vía Open5e. Traducción comunitaria de BSMasacre (CC BY 4.0); lo no traducido aparece en inglés.",
     "hide": "Cerrar búsqueda",
     "searchItems": "Buscar en el compendio",
     "searchSpells": "Buscar en el compendio",
@@ -245,6 +245,61 @@
       "BONUS_ACTION": "Acciones adicionales",
       "REACTION": "Reacciones",
       "LEGENDARY_ACTION": "Acciones legendarias"
+    },
+    "castingTime": "Tiempo de lanzamiento",
+    "ritual": "ritual",
+    "range": "Alcance",
+    "components": "Componentes",
+    "duration": "Duración",
+    "concentration": "Concentración",
+    "higherLevel": "Usar un espacio de conjuro de nivel superior.",
+    "feet": "pies",
+    "dexShort": "Des",
+    "strShort": "Fue",
+    "max": "máx.",
+    "stealthDisadvantage": "Desventaja en Sigilo",
+    "speeds": {
+      "fly": "volar",
+      "swim": "nadar",
+      "climb": "trepar",
+      "burrow": "excavar"
+    },
+    "hover": "levitar",
+    "cr": "VD",
+    "sizes": {
+      "tiny": "Diminuto",
+      "small": "Pequeño",
+      "medium": "Mediano",
+      "large": "Grande",
+      "huge": "Enorme",
+      "gargantuan": "Gargantuesco"
+    },
+    "rarities": {
+      "common": "Común",
+      "uncommon": "Poco común",
+      "rare": "Raro",
+      "very-rare": "Muy raro",
+      "legendary": "Legendario",
+      "artifact": "Artefacto"
+    },
+    "categories": {
+      "adventuring-gear": "Equipo de aventurero",
+      "weapon": "Arma",
+      "tools": "Herramientas",
+      "armor": "Armadura",
+      "equipment-pack": "Paquete de equipo",
+      "mount": "Montura",
+      "waterborne-vehicle": "Vehículo acuático",
+      "ammunition": "Munición",
+      "land-vehicle": "Vehículo terrestre",
+      "potion": "Poción",
+      "spellcasting-focus": "Canalizador mágico",
+      "wondrous-item": "Objeto maravilloso",
+      "scroll": "Pergamino",
+      "ring": "Anillo",
+      "wand": "Varita",
+      "staff": "Bastón",
+      "rod": "Cetro"
     }
   }
 }

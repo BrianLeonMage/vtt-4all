@@ -23,6 +23,7 @@ import {
 } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
 import { newId } from '../lib/id';
+import { useCompendiumLabels, useCompendiumLang } from '../lib/compendium';
 import { useLoc } from '../lib/loc';
 import { CompendiumSearch } from './CompendiumSearch';
 import { RichText } from './RichText';
@@ -40,37 +41,46 @@ interface Props {
 
 const COINS: (keyof Currency)[] = ['cp', 'sp', 'ep', 'gp', 'pp'];
 
-/** Texto de notas para un conjuro del compendio. */
-function spellNotes(spell: CompendiumSpell): string {
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/** Texto de notas para un conjuro del compendio, en el idioma de la interfaz. */
+function spellNotes(spell: CompendiumSpell, t: Translate): string {
   const components = [spell.components.v && 'V', spell.components.s && 'S', spell.components.m && `M (${spell.components.material ?? '…'})`]
     .filter(Boolean)
     .join(', ');
   const header = [
-    `**Casting Time:** ${spell.castingTime}${spell.ritual ? ' (ritual)' : ''}`,
-    `**Range:** ${spell.range}`,
-    `**Components:** ${components}`,
-    `**Duration:** ${spell.concentration ? 'Concentration, ' : ''}${spell.duration}`,
+    `**${t('compendium.castingTime')}:** ${spell.castingTime}${spell.ritual ? ` (${t('compendium.ritual')})` : ''}`,
+    `**${t('compendium.range')}:** ${spell.range}`,
+    `**${t('compendium.components')}:** ${components}`,
+    `**${t('compendium.duration')}:** ${spell.concentration ? `${t('compendium.concentration')}, ` : ''}${spell.duration}`,
   ].join('\n');
-  return [header, spell.desc, spell.higherLevel ? `**Using a Higher-Level Spell Slot.** ${spell.higherLevel}` : '']
+  return [header, spell.desc, spell.higherLevel ? `**${t('compendium.higherLevel')}** ${spell.higherLevel}` : '']
     .filter(Boolean)
     .join('\n\n');
 }
 
-/** Texto de notas para un objeto del compendio. */
-function itemNotes(item: CompendiumItem): string {
+/** Texto de notas para un objeto del compendio, en el idioma de la interfaz. */
+function itemNotes(item: CompendiumItem, t: Translate, rarity: (value: string | null) => string): string {
   const lines: string[] = [];
   if (item.weapon) {
-    const range = item.weapon.range ? ` · ${item.weapon.range}/${item.weapon.longRange ?? item.weapon.range} ft.` : '';
+    const range = item.weapon.range ? ` · ${item.weapon.range}/${item.weapon.longRange ?? item.weapon.range} ${t('compendium.feet')}` : '';
     lines.push(`**${item.weapon.damage} ${item.weapon.damageType}**${range}${item.weapon.properties.length ? ` · ${item.weapon.properties.join(', ')}` : ''}`);
   }
   if (item.armor) {
-    const dex = item.armor.addDex ? (item.armor.dexCap !== null ? ` + Dex (max ${item.armor.dexCap})` : ' + Dex') : '';
-    const extra = [item.armor.strength ? `Str ${item.armor.strength}` : '', item.armor.stealthDisadvantage ? 'Stealth disadvantage' : '']
+    const dex = item.armor.addDex
+      ? item.armor.dexCap !== null
+        ? ` + ${t('compendium.dexShort')} (${t('compendium.max')} ${item.armor.dexCap})`
+        : ` + ${t('compendium.dexShort')}`
+      : '';
+    const extra = [
+      item.armor.strength ? `${t('compendium.strShort')} ${item.armor.strength}` : '',
+      item.armor.stealthDisadvantage ? t('compendium.stealthDisadvantage') : '',
+    ]
       .filter(Boolean)
       .join(' · ');
-    lines.push(`**AC ${item.armor.acBase}${dex}**${extra ? ` · ${extra}` : ''}`);
+    lines.push(`**${t('sheet.ac')} ${item.armor.acBase}${dex}**${extra ? ` · ${extra}` : ''}`);
   }
-  if (item.rarity) lines.push(`_${item.rarity}${item.attunement ? `, ${item.attunement}` : ''}_`);
+  if (item.rarity) lines.push(`_${rarity(item.rarity)}${item.attunement ? `, ${item.attunement}` : ''}_`);
   if (item.desc) lines.push(item.desc);
   return lines.join('\n\n');
 }
@@ -247,6 +257,8 @@ function InventoryTab({
   onCurrency: (currency: Currency) => void;
 }) {
   const { t } = useTranslation();
+  const lang = useCompendiumLang();
+  const labels = useCompendiumLabels();
   const { inventory, currency } = character.data;
   const { carriedWeight, carryingCapacity } = character.sheet;
   const [name, setName] = useState('');
@@ -257,10 +269,10 @@ function InventoryTab({
   const [expanded, setExpanded] = useState<string | null>(null);
 
   async function addFromCompendium(summary: CompendiumItemSummary) {
-    const item = await api<CompendiumItem>(`/api/compendium/items/${summary.key}`);
+    const item = await api<CompendiumItem>(`/api/compendium/items/${summary.key}?lang=${lang}`);
     onItems([
       ...inventory,
-      { id: newId(), name: item.name, quantity: 1, weight: item.weight, equipped: false, notes: itemNotes(item), ref: item.key },
+      { id: newId(), name: item.name, quantity: 1, weight: item.weight, equipped: false, notes: itemNotes(item, t, labels.rarity), ref: item.key },
     ]);
   }
 
@@ -435,7 +447,11 @@ function InventoryTab({
                 ))}
               </select>
             }
-            describe={(entry) => [entry.rarity ?? entry.category, entry.weight ? `${entry.weight} lb` : ''].filter(Boolean).join(' · ')}
+            describe={(entry) =>
+              [entry.rarity ? labels.rarity(entry.rarity) : labels.category(entry.category), entry.weight ? `${entry.weight} lb` : '']
+                .filter(Boolean)
+                .join(' · ')
+            }
             onPick={addFromCompendium}
             pickLabel={t('sheet.add')}
           />
@@ -450,6 +466,7 @@ function InventoryTab({
 function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetail; canEdit: boolean; onSpells: (spells: SpellEntry[]) => void }) {
   const { t } = useTranslation();
   const loc = useLoc();
+  const lang = useCompendiumLang();
   const { spells } = character.data;
   const casting = character.sheet.spellcasting;
   const [name, setName] = useState('');
@@ -461,11 +478,11 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
   const [onlyMyClass, setOnlyMyClass] = useState(true);
 
   async function addFromCompendium(summary: CompendiumSpellSummary) {
-    const spell = await api<CompendiumSpell>(`/api/compendium/spells/${summary.key}`);
+    const spell = await api<CompendiumSpell>(`/api/compendium/spells/${summary.key}?lang=${lang}`);
     const knownSchool = (SPELL_SCHOOL_IDS as string[]).includes(spell.school) ? (spell.school as SpellSchool) : null;
     onSpells([
       ...spells,
-      { id: newId(), name: spell.name, level: spell.level, school: knownSchool, prepared: spell.level === 0, notes: spellNotes(spell), ref: spell.key },
+      { id: newId(), name: spell.name, level: spell.level, school: knownSchool, prepared: spell.level === 0, notes: spellNotes(spell, t), ref: spell.key },
     ]);
   }
 
@@ -574,7 +591,9 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
               </label>
             </>
           }
-          describe={(entry) => `${levelName(entry.level)} · ${entry.school}${entry.concentration ? ' · C' : ''}${entry.ritual ? ' · R' : ''}`}
+          describe={(entry) =>
+            `${levelName(entry.level)} · ${SPELL_SCHOOLS[entry.school as SpellSchool] ? loc(SPELL_SCHOOLS[entry.school as SpellSchool]) : entry.school}${entry.concentration ? ' · C' : ''}${entry.ritual ? ' · R' : ''}`
+          }
           onPick={addFromCompendium}
           pickLabel={t('sheet.add')}
         />

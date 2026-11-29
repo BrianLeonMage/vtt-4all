@@ -32,6 +32,22 @@ describe('Compendio SRD 5.2', () => {
     expect(compendium.creature(goblin!.key)?.actions.length).toBeGreaterThan(0);
   });
 
+  it('da la versión en español y busca también por el nombre en inglés', () => {
+    expect(compendium.spell('fireball', 'es')?.name).toBe('Bola de fuego');
+    expect(compendium.searchSpells({ q: 'bola de fu' }, 'es')[0]?.key).toBe('fireball');
+    expect(compendium.searchSpells({ q: 'fireball' }, 'es')[0]?.name).toBe('Bola de fuego');
+    expect(compendium.creature('goblin-boss', 'es')?.name).toBe('Jefe goblin');
+    expect(compendium.conditions('es').find((c) => c.key === 'prone')?.name).toBe('Derribado');
+    // La versión en inglés no cambia.
+    expect(compendium.spell('fireball', 'en')?.name).toBe('Fireball');
+  });
+
+  it('lo que no está traducido sigue en inglés', () => {
+    const english = compendium.searchItems({}, 'en').length;
+    expect(compendium.searchItems({}, 'es').length).toBe(Math.min(english, 50));
+    expect(compendium.item('longsword', 'es')?.weapon?.damage).toBe('1d8');
+  });
+
   it('no falla si falta la carpeta', () => {
     const empty = new Compendium('/no/existe');
     expect(empty.loaded).toBe(false);

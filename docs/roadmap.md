@@ -22,9 +22,9 @@ También en el MVP:
 - Menú contextual del token (clic derecho o mantener presionado) para abrir la hoja.
 - Hoja con pestañas: hoja de personaje, inventario (objetos, peso y monedas) y conjuros (anotados a mano, con CD y ataque calculados).
 
-- Compendio SRD 5.2 local: buscar y agregar conjuros y objetos a la hoja; bestiario del GM con estadísticas de criaturas.
+- Compendio SRD 5.2 local en inglés y español (según el idioma de la interfaz): buscar y agregar conjuros y objetos a la hoja; bestiario del GM con estadísticas de criaturas.
 
-Fuera del MVP: editor de escenas completo, dados 3D, subir de nivel, combate, homebrew, traducción del compendio e IA.
+Fuera del MVP: editor de escenas completo, dados 3D, subir de nivel, combate, homebrew, e IA.
 
 ## Después del MVP
 

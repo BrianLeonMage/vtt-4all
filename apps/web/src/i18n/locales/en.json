@@ -245,6 +245,61 @@
       "BONUS_ACTION": "Bonus actions",
       "REACTION": "Reactions",
       "LEGENDARY_ACTION": "Legendary actions"
+    },
+    "castingTime": "Casting Time",
+    "ritual": "ritual",
+    "range": "Range",
+    "components": "Components",
+    "duration": "Duration",
+    "concentration": "Concentration",
+    "higherLevel": "Using a Higher-Level Spell Slot.",
+    "feet": "ft.",
+    "dexShort": "Dex",
+    "strShort": "Str",
+    "max": "max",
+    "stealthDisadvantage": "Stealth disadvantage",
+    "speeds": {
+      "fly": "fly",
+      "swim": "swim",
+      "climb": "climb",
+      "burrow": "burrow"
+    },
+    "hover": "hover",
+    "cr": "CR",
+    "sizes": {
+      "tiny": "Tiny",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "huge": "Huge",
+      "gargantuan": "Gargantuan"
+    },
+    "rarities": {
+      "common": "Common",
+      "uncommon": "Uncommon",
+      "rare": "Rare",
+      "very-rare": "Very rare",
+      "legendary": "Legendary",
+      "artifact": "Artifact"
+    },
+    "categories": {
+      "adventuring-gear": "Adventuring gear",
+      "weapon": "Weapon",
+      "tools": "Tools",
+      "armor": "Armor",
+      "equipment-pack": "Equipment pack",
+      "mount": "Mount",
+      "waterborne-vehicle": "Waterborne vehicle",
+      "ammunition": "Ammunition",
+      "land-vehicle": "Land vehicle",
+      "potion": "Potion",
+      "spellcasting-focus": "Spellcasting focus",
+      "wondrous-item": "Wondrous item",
+      "scroll": "Scroll",
+      "ring": "Ring",
+      "wand": "Wand",
+      "staff": "Staff",
+      "rod": "Rod"
     }
   }
 }

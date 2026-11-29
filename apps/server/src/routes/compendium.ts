@@ -10,16 +10,22 @@ function found<T>(value: T | undefined, message: string): T {
   return value;
 }
 
+const lang = z.enum(['en', 'es']).default('en');
+const langQuery = z.object({ lang });
+
 const spellQuery = z.object({
+  lang,
   q: z.string().max(80).optional(),
   level: z.coerce.number().int().min(0).max(9).optional(),
   class: z.string().max(40).optional(),
 });
 const itemQuery = z.object({
+  lang,
   q: z.string().max(80).optional(),
   kind: z.enum(['gear', 'weapon', 'armor', 'magic']).optional(),
 });
 const creatureQuery = z.object({
+  lang,
   q: z.string().max(80).optional(),
   type: z.string().max(40).optional(),
 });
@@ -28,47 +34,49 @@ const creatureQuery = z.object({
 export function registerCompendiumRoutes(app: FastifyInstance, { compendium }: AppContext): void {
   app.get('/api/compendium', async (request) => {
     requireUser(request);
-    return compendium.meta;
+    return { ...compendium.meta, translation: compendium.translationMeta };
   });
 
   app.get('/api/compendium/spells', async (request) => {
     requireUser(request);
     const query = parse(spellQuery, request.query);
-    return compendium.searchSpells({ q: query.q, level: query.level, classId: query.class });
+    return compendium.searchSpells({ q: query.q, level: query.level, classId: query.class }, query.lang);
   });
 
   app.get<KeyParams>('/api/compendium/spells/:key', async (request) => {
     requireUser(request);
-    return found(compendium.spell(request.params.key), 'Conjuro no encontrado');
+    return found(compendium.spell(request.params.key, parse(langQuery, request.query).lang), 'Conjuro no encontrado');
   });
 
   app.get('/api/compendium/items', async (request) => {
     requireUser(request);
-    return compendium.searchItems(parse(itemQuery, request.query));
+    const { lang: locale, ...filters } = parse(itemQuery, request.query);
+    return compendium.searchItems(filters, locale);
   });
 
   app.get<KeyParams>('/api/compendium/items/:key', async (request) => {
     requireUser(request);
-    return found(compendium.item(request.params.key), 'Objeto no encontrado');
+    return found(compendium.item(request.params.key, parse(langQuery, request.query).lang), 'Objeto no encontrado');
   });
 
   app.get('/api/compendium/creatures', async (request) => {
     requireUser(request);
-    return compendium.searchCreatures(parse(creatureQuery, request.query));
+    const { lang: locale, ...filters } = parse(creatureQuery, request.query);
+    return compendium.searchCreatures(filters, locale);
   });
 
   app.get<KeyParams>('/api/compendium/creatures/:key', async (request) => {
     requireUser(request);
-    return found(compendium.creature(request.params.key), 'Criatura no encontrada');
+    return found(compendium.creature(request.params.key, parse(langQuery, request.query).lang), 'Criatura no encontrada');
   });
 
   app.get('/api/compendium/feats', async (request) => {
     requireUser(request);
-    return compendium.feats;
+    return compendium.feats(parse(langQuery, request.query).lang);
   });
 
   app.get('/api/compendium/conditions', async (request) => {
     requireUser(request);
-    return compendium.conditions;
+    return compendium.conditions(parse(langQuery, request.query).lang);
   });
 }

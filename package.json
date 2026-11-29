@@ -24,7 +24,8 @@
     "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "srd:import": "bash scripts/srd-import.sh"
+    "srd:import": "bash scripts/srd-import.sh",
+    "srd:import-es": "bash scripts/srd-import-es.sh"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

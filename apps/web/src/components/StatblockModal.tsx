@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ABILITIES, ABILITY_NAMES, SKILLS, abilityModifier, formatModifier, type CompendiumCreature, type SkillId } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
+import { useCompendiumLabels, useCompendiumLang } from '../lib/compendium';
 import { useLoc } from '../lib/loc';
 import { RichText } from './RichText';
 
@@ -13,12 +14,14 @@ export function StatblockModal({ creatureKey, onClose }: { creatureKey: string; 
   const loc = useLoc();
   const [creature, setCreature] = useState<CompendiumCreature | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const lang = useCompendiumLang();
+  const labels = useCompendiumLabels();
 
   useEffect(() => {
-    api<CompendiumCreature>(`/api/compendium/creatures/${creatureKey}`)
+    api<CompendiumCreature>(`/api/compendium/creatures/${creatureKey}?lang=${lang}`)
       .then(setCreature)
       .catch((err: unknown) => setError(errorMessage(err)));
-  }, [creatureKey]);
+  }, [creatureKey, lang]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -31,8 +34,8 @@ export function StatblockModal({ creatureKey, onClose }: { creatureKey: string; 
   const speed = creature
     ? Object.entries(creature.speed)
         .filter(([mode]) => mode !== 'hover')
-        .map(([mode, feet]) => (mode === 'walk' ? `${feet} ft.` : `${mode} ${feet} ft.`))
-        .join(', ') + (creature.speed.hover ? ' (hover)' : '')
+        .map(([mode, feet]) => (mode === 'walk' ? `${feet} ${t('compendium.feet')}` : `${t(`compendium.speeds.${mode}`)} ${feet} ${t('compendium.feet')}`))
+        .join(', ') + (creature.speed.hover ? ` (${t('compendium.hover')})` : '')
     : '';
 
   return (
@@ -43,7 +46,7 @@ export function StatblockModal({ creatureKey, onClose }: { creatureKey: string; 
             <h2>{creature?.name ?? '…'}</h2>
             {creature && (
               <p className="muted">
-                {creature.size} {creature.type}, {creature.alignment} · CR {creature.challenge}
+                {labels.size(creature.size)} · {creature.type}, {creature.alignment} · {t('compendium.cr')} {creature.challenge}
               </p>
             )}
           </div>

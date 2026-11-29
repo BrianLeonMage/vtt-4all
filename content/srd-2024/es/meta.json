@@ -1,0 +1,35 @@
+{
+  "locale": "es",
+  "translation": "Traducción comunitaria del SRD 5.2.1 por BSMasacre (foundryvtt-sinregistrar/translate-dnd5e-sdr2-es), CC BY 4.0. Adaptada al formato de Vtt-4all; las condiciones y algunos términos los tradujo el proyecto.",
+  "source": "https://github.com/foundryvtt-sinregistrar/translate-dnd5e-sdr2-es",
+  "license": "CC-BY-4.0",
+  "importedAt": "2026-11-29",
+  "stats": {
+    "spells": {
+      "translated": 339,
+      "englishFallback": 0,
+      "total": 339,
+      "unresolved": 1
+    },
+    "items": {
+      "translated": 803,
+      "englishFallback": 160,
+      "total": 963
+    },
+    "creatures": {
+      "translated": 331,
+      "englishFallback": 0,
+      "total": 331
+    },
+    "feats": {
+      "translated": 17,
+      "englishFallback": 0,
+      "total": 17
+    },
+    "conditions": {
+      "translated": 15,
+      "englishFallback": 0,
+      "total": 15
+    }
+  }
+}
