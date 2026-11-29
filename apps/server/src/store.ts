@@ -6,6 +6,8 @@ import {
   type CharacterInput,
   type CharacterSummary,
   type ChatMessage,
+  type MessageMeta,
+  type TokenDisposition,
   type GameMember,
   type GameRole,
   type GameSummary,
@@ -76,6 +78,7 @@ interface TokenRow {
   size: number;
   hidden: number;
   creature_key: string | null;
+  disposition: TokenDisposition;
 }
 
 interface MessageRow {
@@ -87,6 +90,7 @@ interface MessageRow {
   body: string;
   roll: string | null;
   whisper_to: string | null;
+  meta: string | null;
   created_at: string;
 }
 
@@ -147,6 +151,7 @@ const toToken = (row: TokenRow): Token => ({
   size: row.size,
   hidden: row.hidden === 1,
   creatureKey: row.creature_key ?? null,
+  disposition: row.disposition ?? 'neutral',
 });
 
 const toMessage = (row: MessageRow): ChatMessage => ({
@@ -158,6 +163,7 @@ const toMessage = (row: MessageRow): ChatMessage => ({
   body: row.body,
   roll: row.roll ? (JSON.parse(row.roll) as RollResult) : null,
   whisperTo: row.whisper_to,
+  meta: row.meta ? (JSON.parse(row.meta) as MessageMeta) : null,
   createdAt: row.created_at,
 });
 
@@ -491,8 +497,8 @@ export class Store {
   createToken(input: Omit<Token, 'id'>): Token {
     const id = newId();
     this.run(
-      `INSERT INTO tokens (id, scene_id, character_id, owner_id, label, image, x, y, size, hidden, creature_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO tokens (id, scene_id, character_id, owner_id, label, image, x, y, size, hidden, creature_key, disposition)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       input.sceneId,
       input.characterId,
@@ -504,6 +510,7 @@ export class Store {
       input.size,
       input.hidden ? 1 : 0,
       input.creatureKey,
+      input.disposition,
     );
     return this.publicToken(id);
   }
@@ -517,7 +524,8 @@ export class Store {
     this.run('UPDATE tokens SET x = ?, y = ? WHERE id = ?', x, y, id);
   }
 
-  updateToken(id: string, changes: { label?: string; size?: number; hidden?: boolean }): Token {
+  updateToken(id: string, changes: { label?: string; size?: number; hidden?: boolean; disposition?: TokenDisposition }): Token {
+    if (changes.disposition !== undefined) this.run('UPDATE tokens SET disposition = ? WHERE id = ?', changes.disposition, id);
     if (changes.label !== undefined) this.run('UPDATE tokens SET label = ? WHERE id = ?', changes.label, id);
     if (changes.size !== undefined) this.run('UPDATE tokens SET size = ? WHERE id = ?', changes.size, id);
     if (changes.hidden !== undefined) this.run('UPDATE tokens SET hidden = ? WHERE id = ?', changes.hidden ? 1 : 0, id);
@@ -557,10 +565,11 @@ export class Store {
     body: string;
     roll: RollResult | null;
     whisperTo: string | null;
+    meta?: MessageMeta | null;
   }): ChatMessage {
     const id = newId();
     this.run(
-      'INSERT INTO messages (id, game_id, user_id, kind, body, roll, whisper_to) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO messages (id, game_id, user_id, kind, body, roll, whisper_to, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       id,
       input.gameId,
       input.userId,
@@ -568,6 +577,7 @@ export class Store {
       input.body,
       input.roll ? JSON.stringify(input.roll) : null,
       input.whisperTo,
+      input.meta ? JSON.stringify(input.meta) : null,
     );
     const row = this.get<MessageRow>(
       'SELECT m.*, u.display_name FROM messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.id = ?',

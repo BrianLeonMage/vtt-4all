@@ -11,12 +11,43 @@ interface Props {
 
 const QUICK_DICE = ['1d4', '1d6', '1d8', '1d10', '1d12', '1d20', '1d100'];
 
+function MetaHeader({ message }: { message: ChatMessage }) {
+  const { t } = useTranslation();
+  const meta = message.meta;
+  if (!meta) return null;
+  if (meta.type === 'attack') {
+    const verdict = meta.crit
+      ? { text: t('attack.crit'), className: 'verdict verdict--crit' }
+      : meta.hit === true
+        ? { text: t('attack.hit'), className: 'verdict verdict--hit' }
+        : meta.hit === false
+          ? { text: meta.natural === 1 ? t('attack.fumble') : t('attack.miss'), className: 'verdict verdict--miss' }
+          : { text: t('attack.unknownAc'), className: 'verdict' };
+    return (
+      <div className="roll__meta">
+        <span className="roll__label">{t('attack.chatAttack', { attacker: meta.attacker, target: meta.target, spell: meta.spell })}</span>
+        <span className={verdict.className}>{verdict.text}</span>
+      </div>
+    );
+  }
+  const type = meta.damageType ? t(`compendium.damageTypes.${meta.damageType}`, { defaultValue: meta.damageType }) : '';
+  return (
+    <div className="roll__meta">
+      <span className="roll__label">
+        {t('attack.chatDamage', { spell: meta.spell, target: meta.target, type })}
+        {meta.crit && ` · ${t('attack.critShort')}`}
+      </span>
+    </div>
+  );
+}
+
 function RollView({ message }: { message: ChatMessage }) {
   const { t } = useTranslation();
   const roll = message.roll;
   if (!roll) return null;
   return (
     <div className="roll">
+      <MetaHeader message={message} />
       {message.body && <span className="roll__label">{message.body}</span>}
       <div className="roll__main">
         <strong className="roll__total">{roll.total}</strong>

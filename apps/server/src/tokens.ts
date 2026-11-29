@@ -41,6 +41,7 @@ export function ensurePlayerTokens({ store, io }: AppContext, gameId: string, sc
       size: 1,
       hidden: false,
       creatureKey: null,
+      disposition: 'ally',
     });
     io.to(rooms.game(gameId)).emit('token:created', token);
   });

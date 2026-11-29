@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { doubleDice, type CharacterInput } from '@vtt4all/shared';
+import { attackOptions, rollAttack, rollDamage } from './attacks.js';
+import { Compendium } from './compendium.js';
+import type { AppContext } from './context.js';
+import { openDatabase, runMigrations } from './db.js';
+import { Store } from './store.js';
+
+const compendium = new Compendium();
+
+function setup() {
+  const db = openDatabase(':memory:');
+  runMigrations(db);
+  const store = new Store(db);
+  const ctx = { store, compendium, io: undefined, config: undefined } as unknown as AppContext;
+  const gm = store.createUser({ email: 'gm@example.com', displayName: 'GM', passwordHash: 'x', role: 'admin', locale: 'es' });
+  const player = store.createUser({ email: 'pj@example.com', displayName: 'PJ', passwordHash: 'x', role: 'user', locale: 'es' });
+  const wizard: CharacterInput = {
+    name: 'Mira',
+    speciesId: 'elf',
+    size: 'medium',
+    classId: 'wizard',
+    backgroundId: 'sage',
+    scoreMethod: 'standard',
+    baseScores: { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 },
+    backgroundBonus: { mode: '2-1', plus2: 'int', plus1: 'con' },
+    classSkills: ['investigation', 'insight'],
+    notes: '',
+    inventory: [],
+    currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
+    spells: [
+      { id: 'fb', name: 'Rayo de fuego', level: 0, school: 'evocation', prepared: true, notes: '', ref: 'fire-bolt' },
+      { id: 'mm', name: 'Proyectil mágico', level: 1, school: 'evocation', prepared: true, notes: '', ref: 'magic-missile' },
+      { id: 'manual', name: 'Inventado', level: 1, school: null, prepared: true, notes: '' },
+    ],
+  };
+  const character = store.createCharacter(player.id, wizard);
+  const game = store.createGame(gm.id, 'Mesa');
+  store.addPlayer(game.id, player.id, character.id);
+  const scene = store.createScene(game.id, 'Cueva');
+  store.setActiveScene(game.id, scene.id);
+  const goblin = store.createToken({
+    sceneId: scene.id, characterId: null, ownerId: null, label: 'Goblin', image: null,
+    x: 0, y: 0, size: 1, hidden: false, creatureKey: 'goblin-warrior', disposition: 'enemy',
+  });
+  const dummy = store.createToken({
+    sceneId: scene.id, characterId: null, ownerId: null, label: 'Muñeco', image: null,
+    x: 0, y: 0, size: 1, hidden: false, creatureKey: null, disposition: 'neutral',
+  });
+  const base = { gameId: game.id, userId: player.id, isGm: false, activeSceneId: scene.id };
+  return { ctx, store, base, goblin, dummy, character };
+}
+
+describe('Ataques con conjuros', () => {
+  it('solo ofrece conjuros del compendio con tirada de ataque', () => {
+    const { ctx, base } = setup();
+    const options = attackOptions(ctx, base.gameId, base.userId);
+    expect(options.map((option) => option.spellId)).toEqual(['fb']);
+    // INT 17 → +3, competencia +2
+    expect(options[0]?.attackBonus).toBe(5);
+    expect(options[0]?.damage).toBe('1d10');
+  });
+
+  it('compara la tirada con la CA del objetivo y respeta 1 y 20 naturales', () => {
+    const { ctx, base, goblin } = setup();
+    const ac = ctx.compendium.creature('goblin-warrior')!.armorClass;
+    for (let i = 0; i < 200; i++) {
+      const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'fb' });
+      if (result.natural === 20) expect(result.hit).toBe(true);
+      else if (result.natural === 1) expect(result.hit).toBe(false);
+      else expect(result.hit).toBe(result.roll.total >= ac);
+      expect(result.crit).toBe(result.natural === 20);
+    }
+  });
+
+  it('sin CA conocida el resultado queda para el GM', () => {
+    const { ctx, base, dummy } = setup();
+    for (let i = 0; i < 50; i++) {
+      const { result } = rollAttack(ctx, { ...base, targetTokenId: dummy.id, spellId: 'fb' });
+      if (result.natural !== 1 && result.natural !== 20) expect(result.hit).toBeNull();
+    }
+  });
+
+  it('el daño se tira una sola vez y solo si no falló', () => {
+    const { ctx, base, goblin } = setup();
+    let checkedHit = false;
+    let checkedMiss = false;
+    for (let i = 0; i < 300 && !(checkedHit && checkedMiss); i++) {
+      const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'fb' });
+      if (result.hit === false) {
+        expect(() => rollDamage(ctx, { gameId: base.gameId, userId: base.userId, attackId: result.attackId })).toThrow();
+        checkedMiss = true;
+      } else {
+        const { roll, message } = rollDamage(ctx, { gameId: base.gameId, userId: base.userId, attackId: result.attackId });
+        expect(roll.dice[0]?.rolls.length).toBe(result.crit ? 2 : 1);
+        expect(message.meta?.type).toBe('damage');
+        expect(() => rollDamage(ctx, { gameId: base.gameId, userId: base.userId, attackId: result.attackId })).toThrow();
+        checkedHit = true;
+      }
+    }
+    expect(checkedHit && checkedMiss).toBe(true);
+  });
+
+  it('rechaza conjuros sin ataque y objetivos ocultos para jugadores', () => {
+    const { ctx, store, base, goblin } = setup();
+    expect(() => rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'mm' })).toThrow();
+    store.updateToken(goblin.id, { hidden: true });
+    expect(() => rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'fb' })).toThrow();
+  });
+
+  it('el crítico duplica los dados', () => {
+    expect(doubleDice('1d10')).toBe('2d10');
+    expect(doubleDice('2d6 + 3')).toBe('4d6+3');
+    expect(doubleDice('1d8-1d4+2')).toBe('2d8-2d4+2');
+  });
+});

@@ -100,6 +100,10 @@ export const updateSceneSchema = z.object({
   pxPer5ft: z.number().positive().max(1000).optional(),
 });
 
+/** Relación del token con el grupo: define su color y si se le puede atacar. */
+export const TOKEN_DISPOSITIONS = ['ally', 'neutral', 'enemy'] as const;
+export type TokenDisposition = (typeof TOKEN_DISPOSITIONS)[number];
+
 export const createTokenSchema = z.object({
   label: z.string().trim().min(1).max(40),
   characterId: z.string().uuid().nullable().optional(),
@@ -109,6 +113,7 @@ export const createTokenSchema = z.object({
   hidden: z.boolean().default(false),
   /** Criatura del compendio (bestiario del GM). */
   creatureKey: z.string().max(80).nullable().optional(),
+  disposition: z.enum(TOKEN_DISPOSITIONS).optional(),
 });
 
 export interface SceneSummary {
@@ -132,6 +137,7 @@ export interface Token {
   size: number;
   hidden: boolean;
   creatureKey: string | null;
+  disposition: TokenDisposition;
 }
 
 export interface SceneDetail extends SceneSummary {
@@ -150,7 +156,63 @@ export interface ChatMessage {
   roll: RollResult | null;
   /** Si existe, solo lo ven el autor, el destinatario y el GM. */
   whisperTo: string | null;
+  /** Contexto de tiradas de ataque y daño. */
+  meta: MessageMeta | null;
   createdAt: string;
+}
+
+export type MessageMeta =
+  | {
+      type: 'attack';
+      attackId: string;
+      attacker: string;
+      target: string;
+      spell: string;
+      natural: number;
+      /** null si no se conoce la CA del objetivo: decide el GM. */
+      hit: boolean | null;
+      crit: boolean;
+    }
+  | {
+      type: 'damage';
+      attackId: string;
+      attacker: string;
+      target: string;
+      spell: string;
+      damageType: string | null;
+      crit: boolean;
+      healing: boolean;
+    };
+
+// ---------- Ataques ----------
+
+/** Un conjuro de la hoja que se puede usar para atacar. */
+export interface AttackOption {
+  spellId: string;
+  name: string;
+  level: number;
+  /** Niveles de espacio con los que se puede lanzar (vacío en los trucos). */
+  slotLevels: number[];
+  attackBonus: number;
+  damage: string | null;
+  damageType: string | null;
+  healing: boolean;
+}
+
+export const attackRollSchema = z.object({
+  targetTokenId: z.string().uuid(),
+  spellId: z.string().min(1).max(40),
+  slotLevel: z.number().int().min(1).max(9).optional(),
+});
+
+export const attackDamageSchema = z.object({ attackId: z.string().uuid() });
+
+export interface AttackResult {
+  attackId: string;
+  roll: RollResult;
+  natural: number;
+  hit: boolean | null;
+  crit: boolean;
 }
 
 export const chatSendSchema = z.object({ body: z.string().trim().min(1).max(500) });
@@ -191,6 +253,8 @@ export interface ClientToServerEvents {
   'token:moving': (payload: z.input<typeof tokenMoveSchema>) => void;
   /** Al soltar: se guarda y se reenvía. */
   'token:move': (payload: z.input<typeof tokenMoveSchema>, ack: Ack<null>) => void;
+  'attack:roll': (payload: z.input<typeof attackRollSchema>, ack: Ack<AttackResult>) => void;
+  'attack:damage': (payload: z.input<typeof attackDamageSchema>, ack: Ack<{ roll: RollResult }>) => void;
 }
 
 /** Formato de error de la API REST. */

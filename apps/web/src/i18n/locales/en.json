@@ -76,10 +76,21 @@
     "menu": {
       "sheet": "View character sheet",
       "remove": "Remove from map",
-      "statblock": "View stat block"
+      "statblock": "View stat block",
+      "attack": "Attack",
+      "markAs": {
+        "ally": "Mark as ally",
+        "neutral": "Mark as neutral",
+        "enemy": "Mark as enemy"
+      }
     },
     "addHidden": "Add hidden",
-    "fromBestiary": "Add from bestiary"
+    "fromBestiary": "Add from bestiary",
+    "dispositions": {
+      "ally": "Ally",
+      "neutral": "Neutral",
+      "enemy": "Enemy"
+    }
   },
   "gm": {
     "invite": "Invite",
@@ -300,6 +311,42 @@
       "wand": "Wand",
       "staff": "Staff",
       "rod": "Rod"
+    },
+    "damageTypes": {
+      "acid": "(acid)",
+      "bludgeoning": "(bludgeoning)",
+      "cold": "(cold)",
+      "fire": "(fire)",
+      "force": "(force)",
+      "lightning": "(lightning)",
+      "necrotic": "(necrotic)",
+      "piercing": "(piercing)",
+      "poison": "(poison)",
+      "psychic": "(psychic)",
+      "radiant": "(radiant)",
+      "slashing": "(slashing)",
+      "thunder": "(thunder)"
     }
+  },
+  "attack": {
+    "title": "Attack {{target}}",
+    "chooseSpell": "Which spell?",
+    "bonus": "attack {{bonus}}",
+    "slot": "Spell slot",
+    "rollAttack": "Roll attack",
+    "attackRoll": "Attack roll",
+    "hit": "Hit!",
+    "miss": "Miss",
+    "fumble": "Miss (natural 1)",
+    "crit": "Critical hit!",
+    "critShort": "critical",
+    "unknownAc": "Unknown AC: the GM decides",
+    "rollDamage": "Roll damage",
+    "rollCritDamage": "Roll critical damage (double dice)",
+    "damage": "Damage",
+    "again": "Another attack",
+    "noOptions": "You don't have any attack spells. Add them from the compendium in your sheet's Spells tab (for example, Fire Bolt).",
+    "chatAttack": "{{attacker}} attacks {{target}} with {{spell}}",
+    "chatDamage": "{{spell}} damage to {{target}} {{type}}"
   }
 }

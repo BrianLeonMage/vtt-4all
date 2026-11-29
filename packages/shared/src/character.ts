@@ -261,6 +261,15 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
   };
 }
 
+/**
+ * Bonificador de ataque de conjuro. Si la clase no lanza conjuros (por ejemplo, un
+ * guerrero con la dote Iniciado en la magia), se usa la mejor de INT, SAB y CAR.
+ */
+export function spellAttackBonus(sheet: ComputedSheet): number {
+  if (sheet.spellcasting) return sheet.spellcasting.attackBonus;
+  return sheet.proficiencyBonus + Math.max(sheet.modifiers.int, sheet.modifiers.wis, sheet.modifiers.cha);
+}
+
 /** Da formato a un modificador: 2 → "+2", -1 → "−1". */
 export function formatModifier(value: number): string {
   return value >= 0 ? `+${value}` : `−${Math.abs(value)}`;

@@ -35,6 +35,23 @@ export interface CompendiumSpell {
   save: AbilityKey | null;
   damage: string | null;
   damageTypes: string[];
+  /** Escalado: por nivel de espacio de conjuro o, en los trucos, por nivel de personaje. */
+  castingOptions?: { slotLevel?: number; characterLevel?: number; damage: string | null; targets: number | null }[];
+}
+
+/** Dados de daño (o curación) de un conjuro al lanzarlo con un espacio o nivel de personaje dados. */
+export function spellDamageAt(spell: CompendiumSpell, slotLevel: number | null, characterLevel: number): string | null {
+  const options = spell.castingOptions ?? [];
+  if (spell.level === 0) {
+    const scaled = options
+      .filter((option) => option.characterLevel !== undefined && option.characterLevel <= characterLevel && option.damage)
+      .sort((a, b) => (b.characterLevel ?? 0) - (a.characterLevel ?? 0))[0];
+    return scaled?.damage ?? spell.damage;
+  }
+  if (slotLevel && slotLevel > spell.level) {
+    return options.find((option) => option.slotLevel === slotLevel)?.damage ?? spell.damage;
+  }
+  return spell.damage;
 }
 
 export type CompendiumSpellSummary = Pick<CompendiumSpell, 'key' | 'name' | 'level' | 'school' | 'classes' | 'ritual' | 'concentration'>;

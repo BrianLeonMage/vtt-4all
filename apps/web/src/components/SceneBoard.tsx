@@ -264,7 +264,7 @@ export function SceneBoard({ scene, tokens, selectedId, canMove, onSelect, onMov
           {tokens.map((token) => {
             const position = dragging?.id === token.id ? dragging : token;
             const diameter = tokenDiameter(token);
-            const classes = ['token'];
+            const classes = ['token', `token--${token.disposition}`];
             if (token.id === selectedId) classes.push('token--selected');
             if (token.hidden) classes.push('token--hidden');
             if (canMove(token)) classes.push('token--movable');

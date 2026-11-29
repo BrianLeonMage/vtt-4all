@@ -9,6 +9,7 @@ import {
 import { requireGm, requireMember, requireUser, rooms, type AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.js';
 import { ensurePlayerTokens, removeTokens } from '../tokens.js';
+import { attackOptions } from '../attacks.js';
 
 type GameParams = { Params: { id: string } };
 type MemberParams = { Params: { id: string; userId: string } };
@@ -94,6 +95,13 @@ export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void 
     broadcastMembers(gameId);
     ensurePlayerTokens(ctx, gameId);
     return { ok: true };
+  });
+
+  /** Conjuros con los que el personaje del usuario puede atacar. */
+  app.get<GameParams>('/api/games/:id/attack-options', async (request) => {
+    const user = requireUser(request);
+    requireMember(store, request.params.id, user.id);
+    return attackOptions(ctx, request.params.id, user.id);
   });
 
   app.post<GameParams>('/api/games/:id/invite-code', async (request) => {

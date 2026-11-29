@@ -5,6 +5,8 @@ import {
   diceRollSchema,
   roll,
   tokenMoveSchema,
+  attackDamageSchema,
+  attackRollSchema,
   type Ack,
   type ChatMessage,
 } from '@vtt4all/shared';
@@ -13,6 +15,7 @@ import { HttpError, parse } from './lib/errors.js';
 import { readCookie } from './lib/cookies.js';
 import { SESSION_COOKIE } from './routes/auth.js';
 import { ensurePlayerTokens } from './tokens.js';
+import { rollAttack, rollDamage } from './attacks.js';
 import { toPublicUser } from './store.js';
 
 /**
@@ -160,6 +163,32 @@ export function setupRealtime(ctx: AppContext, log: FastifyBaseLogger): void {
         store.moveToken(token.id, move.x, move.y);
         emitMove(game.id, token.hidden, move);
         return null;
+      }),
+    );
+
+    socket.on('attack:roll', (payload, ack) =>
+      handle(ack, () => {
+        const { game, isGm } = currentGame();
+        const input = parse(attackRollSchema, payload);
+        const { result, message } = rollAttack(ctx, {
+          gameId: game.id,
+          userId: user.id,
+          isGm,
+          activeSceneId: game.activeSceneId,
+          ...input,
+        });
+        broadcastMessage(message);
+        return result;
+      }),
+    );
+
+    socket.on('attack:damage', (payload, ack) =>
+      handle(ack, () => {
+        const { game } = currentGame();
+        const { attackId } = parse(attackDamageSchema, payload);
+        const { roll: damageRoll, message } = rollDamage(ctx, { gameId: game.id, userId: user.id, attackId });
+        broadcastMessage(message);
+        return { roll: damageRoll };
       }),
     );
 

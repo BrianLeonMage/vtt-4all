@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { ChatMessage, CharacterSummary, GameDetail, SceneDetail, Token } from '@vtt4all/shared';
+import { TOKEN_DISPOSITIONS, type ChatMessage, type CharacterSummary, type GameDetail, type SceneDetail, type Token } from '@vtt4all/shared';
+import { AttackModal } from '../components/AttackModal';
 import { useUser } from '../auth/AuthContext';
 import { ChatPanel } from '../components/ChatPanel';
 import { GmPanel } from '../components/GmPanel';
@@ -44,6 +45,8 @@ export function GamePage() {
   const closeMenu = useCallback(() => setMenu(null), []);
   const closeSheet = useCallback(() => setSheetCharacterId(null), []);
   const [statblockKey, setStatblockKey] = useState<string | null>(null);
+  const [attackTargetId, setAttackTargetId] = useState<string | null>(null);
+  const closeAttack = useCallback(() => setAttackTargetId(null), []);
   const closeStatblock = useCallback(() => setStatblockKey(null), []);
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<GameSocket | null>(null);
@@ -185,6 +188,10 @@ export function GamePage() {
   const menuItems: MenuItem[] = [];
   if (menuToken) {
     const ownsToken = menuToken.ownerId === user.id;
+    // Atacar: cualquier token que no sea el propio, si juegas con un personaje.
+    if (myCharacterId && menuToken.characterId !== myCharacterId) {
+      menuItems.push({ label: t('tokens.menu.attack'), onSelect: () => setAttackTargetId(menuToken.id) });
+    }
     if (menuToken.characterId && (isGm || ownsToken)) {
       const characterId = menuToken.characterId;
       menuItems.push({ label: t('tokens.menu.sheet'), onSelect: () => setSheetCharacterId(characterId) });
@@ -194,6 +201,15 @@ export function GamePage() {
       menuItems.push({ label: t('tokens.menu.statblock'), onSelect: () => setStatblockKey(creatureKey) });
     }
     if (isGm) {
+      for (const disposition of TOKEN_DISPOSITIONS.filter((value) => value !== menuToken.disposition)) {
+        menuItems.push({
+          label: t(`tokens.menu.markAs.${disposition}`),
+          onSelect: () =>
+            void api(`/api/tokens/${menuToken.id}`, { method: 'PATCH', body: { disposition } }).catch((err: unknown) =>
+              setError(errorMessage(err)),
+            ),
+        });
+      }
       menuItems.push({
         label: menuToken.hidden ? t('tokens.show') : t('tokens.hide'),
         onSelect: () =>
@@ -268,11 +284,7 @@ export function GamePage() {
                 onSelect={setSelectedId}
                 onMoving={(tokenId, x, y) => socket?.emit('token:moving', { tokenId, x, y })}
                 onMoved={moveToken}
-                onTokenMenu={(tokenId, x, y) => {
-                  const token = scene.tokens.find((candidate) => candidate.id === tokenId);
-                  // Los jugadores solo tienen menú en su propio token.
-                  if (token && (isGm || token.ownerId === user.id)) setMenu({ tokenId, x, y });
-                }}
+                onTokenMenu={(tokenId, x, y) => setMenu({ tokenId, x, y })}
               />
             ) : (
               <div className="board board--empty">
@@ -338,6 +350,14 @@ export function GamePage() {
 
       {menu && menuToken && menuItems.length > 0 && (
         <TokenMenu x={menu.x} y={menu.y} title={menuToken.label} items={menuItems} onClose={closeMenu} />
+      )}
+      {attackTargetId && scene?.tokens.some((token) => token.id === attackTargetId) && (
+        <AttackModal
+          gameId={game.id}
+          target={scene.tokens.find((token) => token.id === attackTargetId)!}
+          socket={socket}
+          onClose={closeAttack}
+        />
       )}
       {statblockKey && <StatblockModal creatureKey={statblockKey} onClose={closeStatblock} />}
       {sheetCharacterId && <SheetModal characterId={sheetCharacterId} userId={user.id} isGm={isGm} onClose={closeSheet} />}

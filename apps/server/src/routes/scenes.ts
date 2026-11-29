@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   LIMITS,
+  TOKEN_DISPOSITIONS,
   createSceneSchema,
   createTokenSchema,
   updateSceneSchema,
@@ -25,6 +26,7 @@ const updateTokenSchema = z.object({
   label: z.string().trim().min(1).max(40).optional(),
   size: z.number().min(0.25).max(10).optional(),
   hidden: z.boolean().optional(),
+  disposition: z.enum(TOKEN_DISPOSITIONS).optional(),
 });
 
 export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -164,6 +166,8 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
       size: input.size,
       hidden: isGm ? input.hidden : false,
       creatureKey,
+      // Por defecto: personajes aliados, criaturas del bestiario enemigas, el resto neutral.
+      disposition: (isGm ? input.disposition : undefined) ?? (characterId ? 'ally' : creatureKey ? 'enemy' : 'neutral'),
     });
     emitTokenCreated(game, token);
     return reply.code(201).send(token);

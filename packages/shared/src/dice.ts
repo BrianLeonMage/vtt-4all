@@ -121,6 +121,18 @@ function keptIndices(rolls: number[], keep: DiceTerm['keep']): number[] {
   return sorted.slice(0, keep.count).sort((a, b) => a - b);
 }
 
+/** Duplica la cantidad de dados de una expresión (golpe crítico): "2d6+3" → "4d6+3". */
+export function doubleDice(expression: string): string {
+  return parseDice(expression)
+    .map((term, index) => {
+      const sign = term.sign < 0 ? '-' : index === 0 ? '' : '+';
+      if (term.kind === 'constant') return `${sign}${term.value}`;
+      const keep = term.keep ? `${term.keep.mode === 'highest' ? 'kh' : 'kl'}${term.keep.count * 2}` : '';
+      return `${sign}${term.count * 2}d${term.sides}${keep}`;
+    })
+    .join('');
+}
+
 /** Tira una expresión de dados. */
 export function roll(expression: string, random: RandomInt = cryptoRandomInt): RollResult {
   const terms = parseDice(expression);

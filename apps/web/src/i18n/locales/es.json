@@ -76,10 +76,21 @@
     "menu": {
       "sheet": "Ver hoja de personaje",
       "remove": "Quitar del mapa",
-      "statblock": "Ver estadísticas"
+      "statblock": "Ver estadísticas",
+      "attack": "Atacar",
+      "markAs": {
+        "ally": "Marcar como aliado",
+        "neutral": "Marcar como neutral",
+        "enemy": "Marcar como enemigo"
+      }
     },
     "addHidden": "Agregar ocultos",
-    "fromBestiary": "Agregar desde el bestiario"
+    "fromBestiary": "Agregar desde el bestiario",
+    "dispositions": {
+      "ally": "Aliado",
+      "neutral": "Neutral",
+      "enemy": "Enemigo"
+    }
   },
   "gm": {
     "invite": "Invitación",
@@ -300,6 +311,42 @@
       "wand": "Varita",
       "staff": "Bastón",
       "rod": "Cetro"
+    },
+    "damageTypes": {
+      "acid": "(ácido)",
+      "bludgeoning": "(contundente)",
+      "cold": "(frío)",
+      "fire": "(fuego)",
+      "force": "(fuerza)",
+      "lightning": "(relámpago)",
+      "necrotic": "(necrótico)",
+      "piercing": "(perforante)",
+      "poison": "(veneno)",
+      "psychic": "(psíquico)",
+      "radiant": "(radiante)",
+      "slashing": "(cortante)",
+      "thunder": "(trueno)"
     }
+  },
+  "attack": {
+    "title": "Atacar a {{target}}",
+    "chooseSpell": "¿Con qué conjuro?",
+    "bonus": "ataque {{bonus}}",
+    "slot": "Espacio de conjuro",
+    "rollAttack": "Tirar ataque",
+    "attackRoll": "Tirada de ataque",
+    "hit": "¡Impacta!",
+    "miss": "Falla",
+    "fumble": "Falla (1 natural)",
+    "crit": "¡Crítico!",
+    "critShort": "crítico",
+    "unknownAc": "Sin CA conocida: lo decide el GM",
+    "rollDamage": "Tirar daño",
+    "rollCritDamage": "Tirar daño crítico (dados dobles)",
+    "damage": "Daño",
+    "again": "Otro ataque",
+    "noOptions": "No tienes conjuros de ataque. Agrégalos desde el compendio en la pestaña Conjuros de tu hoja (por ejemplo, Rayo de fuego).",
+    "chatAttack": "{{attacker}} ataca a {{target}} con {{spell}}",
+    "chatDamage": "Daño de {{spell}} a {{target}} {{type}}"
   }
 }

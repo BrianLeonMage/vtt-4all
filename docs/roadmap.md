@@ -22,6 +22,8 @@ También en el MVP:
 - Menú contextual del token (clic derecho o mantener presionado) para abrir la hoja.
 - Hoja con pestañas: hoja de personaje, inventario (objetos, peso y monedas) y conjuros (anotados a mano, con CD y ataque calculados).
 
+- Disposición de tokens (aliado, neutral, enemigo) con colores; el GM la cambia desde el menú.
+- Atacar desde el menú del token: elegir conjuro con tirada de ataque, comparar con la CA del objetivo en el servidor y, si impacta, tirar el daño (crítico con dados dobles).
 - Compendio SRD 5.2 local en inglés y español (según el idioma de la interfaz): buscar y agregar conjuros y objetos a la hoja; bestiario del GM con estadísticas de criaturas.
 
 Fuera del MVP: editor de escenas completo, dados 3D, subir de nivel, combate, homebrew, e IA.

@@ -69,6 +69,21 @@ function challenge(value) {
 // ---------- Conjuros ----------
 
 function importSpells() {
+  const options = groupBy(load('SpellCastingOption'), 'parent');
+  const castingOptions = (pk) =>
+    (options.get(pk) ?? [])
+      .map(({ fields }) => {
+        const match = /^(slot|player)_level_(\d+)$/.exec(fields.type ?? '');
+        if (!match || (!fields.damage_roll && !fields.target_count)) return null;
+        return {
+          ...(match[1] === 'slot' ? { slotLevel: Number(match[2]) } : { characterLevel: Number(match[2]) }),
+          damage: fields.damage_roll || null,
+          targets: num(fields.target_count),
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => (a.slotLevel ?? a.characterLevel) - (b.slotLevel ?? b.characterLevel));
+
   return load('Spell')
     .map(({ pk, fields: f }) => ({
       key: stripDoc(pk),
@@ -93,6 +108,7 @@ function importSpells() {
       save: ABILITY[f.saving_throw_ability] ?? null,
       damage: f.damage_roll || null,
       damageTypes: f.damage_types ?? [],
+      castingOptions: castingOptions(pk),
     }))
     .sort(byName);
 }

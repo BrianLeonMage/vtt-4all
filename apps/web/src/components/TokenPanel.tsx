@@ -62,7 +62,10 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
           return (
             <li key={token.id} className={token.id === selectedId ? 'token-list__item token-list__item--selected' : 'token-list__item'}>
               <button type="button" className="token-list__name" onClick={() => onSelect(token.id)}>
-                <span className={isMine ? 'token-dot token-dot--mine' : 'token-dot'} />
+                <span
+                  className={`token-dot token-dot--${token.disposition}${isMine ? ' token-dot--mine' : ''}`}
+                  title={t(`tokens.dispositions.${token.disposition}`)}
+                />
                 {token.label}
                 {token.hidden && <span className="badge">{t('tokens.hidden')}</span>}
               </button>
