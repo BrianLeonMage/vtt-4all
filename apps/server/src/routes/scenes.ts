@@ -185,8 +185,8 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
     const user = requireUser(request);
     const token = store.findToken(request.params.id);
     if (!token) throw notFound('Token no encontrado');
-    const { isGm } = requireMember(store, token.gameId, user.id);
-    if (!isGm && token.ownerId !== user.id) throw forbidden();
+    // Solo el GM quita tokens del mapa.
+    requireGm(store, token.gameId, user.id);
     store.deleteToken(token.id);
     io.to(rooms.game(token.gameId)).emit('token:deleted', { tokenId: token.id, sceneId: token.sceneId });
     return reply.code(204).send();

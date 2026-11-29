@@ -44,11 +44,13 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
     <div className="stack">
       <ul className="token-list">
         {tokens.map((token) => {
-          const canDelete = isGm || token.ownerId === userId;
+          // Solo el GM quita tokens; el jugador ve el suyo resaltado.
+          const canDelete = isGm;
+          const isMine = token.ownerId === userId;
           return (
             <li key={token.id} className={token.id === selectedId ? 'token-list__item token-list__item--selected' : 'token-list__item'}>
               <button type="button" className="token-list__name" onClick={() => onSelect(token.id)}>
-                <span className="token-dot" />
+                <span className={isMine ? 'token-dot token-dot--mine' : 'token-dot'} />
                 {token.label}
                 {token.hidden && <span className="badge">{t('tokens.hidden')}</span>}
               </button>

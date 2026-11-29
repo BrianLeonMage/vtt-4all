@@ -195,7 +195,7 @@ export function GamePage() {
           ),
       });
     }
-    if (isGm || ownsToken) {
+    if (isGm) {
       menuItems.push({
         label: t('tokens.menu.remove'),
         danger: true,

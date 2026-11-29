@@ -706,6 +706,10 @@ button:disabled {
   border-radius: 50%;
   background: var(--accent-2);
 }
+.token-dot--mine {
+  background: var(--ok);
+  box-shadow: 0 0 0 2px rgba(111, 158, 90, 0.4);
+}
 
 .file-button {
   position: relative;
