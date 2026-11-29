@@ -22,6 +22,7 @@ import {
   type SpellSchool,
 } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
+import { newId } from '../lib/id';
 import { useLoc } from '../lib/loc';
 import { CompendiumSearch } from './CompendiumSearch';
 import { RichText } from './RichText';
@@ -37,7 +38,6 @@ interface Props {
   onChange: (character: CharacterDetail) => void;
 }
 
-const newId = () => globalThis.crypto.randomUUID();
 const COINS: (keyof Currency)[] = ['cp', 'sp', 'ep', 'gp', 'pp'];
 
 /** Texto de notas para un conjuro del compendio. */
