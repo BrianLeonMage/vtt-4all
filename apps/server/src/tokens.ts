@@ -3,8 +3,9 @@ import { rooms, type AppContext } from './context.js';
 /**
  * Tokens automáticos de los jugadores.
  *
- * Cada jugador con personaje asignado tiene un token en la escena activa.
- * Solo lo pueden mover él y el GM (eso lo valida realtime.ts con `ownerId`).
+ * Cada miembro con personaje asignado (jugadores, y el GM si también juega)
+ * tiene un token en la escena activa. Solo lo pueden mover su dueño y el GM
+ * (eso lo valida realtime.ts con `ownerId`).
  */
 
 const DEFAULT_WIDTH = 1600;
@@ -20,7 +21,7 @@ export function ensurePlayerTokens({ store, io }: AppContext, gameId: string, sc
   const existing = new Set(store.listTokens(scene.id).map((token) => token.characterId));
   const missing = store
     .listMembers(gameId)
-    .filter((member) => member.role === 'player' && member.characterId && !existing.has(member.characterId));
+    .filter((member) => member.characterId && !existing.has(member.characterId));
   if (missing.length === 0) return;
 
   // En fila, centrados en la escena, separados un poco más que un token.

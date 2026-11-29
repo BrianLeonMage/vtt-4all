@@ -95,7 +95,10 @@
     "players": "Players",
     "noPlayers": "Share the code so players can join.",
     "kick": "Remove",
-    "confirmKick": "Remove {{name}} from the game?"
+    "confirmKick": "Remove {{name}} from the game?",
+    "alsoPlay": "Also play a character",
+    "onlyGm": "Only run the game",
+    "alsoPlayHint": "Your character gets a token and sheet like any player; you keep the GM tools."
   },
   "chat": {
     "empty": "No messages yet.",

@@ -95,7 +95,10 @@
     "players": "Jugadores",
     "noPlayers": "Comparte el código para que se unan.",
     "kick": "Expulsar",
-    "confirmKick": "¿Expulsar a {{name}} de la partida?"
+    "confirmKick": "¿Expulsar a {{name}} de la partida?",
+    "alsoPlay": "Jugar también con un personaje",
+    "onlyGm": "Solo dirigir",
+    "alsoPlayHint": "Tu personaje recibe su token y su hoja como cualquier jugador; sigues teniendo las herramientas de GM."
   },
   "chat": {
     "empty": "Sin mensajes todavía.",

@@ -81,8 +81,8 @@ export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   app.put<GameParams>('/api/games/:id/character', async (request) => {
     const user = requireUser(request);
-    const { isGm } = requireMember(store, request.params.id, user.id);
-    if (isGm) throw badRequest('El GM no usa un personaje propio');
+    // El GM también puede jugar con un personaje propio en su partida.
+    requireMember(store, request.params.id, user.id);
     const { characterId } = parse(setMemberCharacterSchema, request.body);
     assertOwnCharacter(characterId, user.id);
     const gameId = request.params.id;

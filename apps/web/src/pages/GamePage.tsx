@@ -218,7 +218,7 @@ export function GamePage() {
           <div className="row">
             <span className={connected ? 'dot dot--ok' : 'dot dot--off'} title={connected ? t('game.online') : t('game.offline')} />
             {scene && <span className="muted">{scene.name}</span>}
-            {!isGm && myCharacterId && (
+            {myCharacterId && (
               <button type="button" className="button--small button--ghost" onClick={() => setSheetCharacterId(myCharacterId)}>
                 {t('game.mySheet')}
               </button>
@@ -320,6 +320,8 @@ export function GamePage() {
                   onView={setViewSceneId}
                   onGameChange={(changes) => setGame({ ...game, ...changes })}
                   onReload={loadGame}
+                  characters={characters}
+                  myCharacterId={myCharacterId}
                 />
               )}
             </div>

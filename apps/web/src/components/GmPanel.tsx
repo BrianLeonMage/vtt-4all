@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LIMITS, type GameDetail, type SceneSummary } from '@vtt4all/shared';
+import { LIMITS, type CharacterSummary, type GameDetail, type SceneSummary } from '@vtt4all/shared';
 import { api } from '../lib/api';
 
 interface Props {
@@ -9,10 +9,13 @@ interface Props {
   onView: (sceneId: string) => void;
   onGameChange: (changes: Partial<GameDetail>) => void;
   onReload: () => Promise<void>;
+  /** Personajes del GM, por si también quiere jugar. */
+  characters: CharacterSummary[];
+  myCharacterId: string | null;
 }
 
 /** Herramientas del GM: escenas, fondo, escala, invitación y jugadores. */
-export function GmPanel({ game, viewedScene, onView, onGameChange, onReload }: Props) {
+export function GmPanel({ game, viewedScene, onView, onGameChange, onReload, characters, myCharacterId }: Props) {
   const { t } = useTranslation();
   const [sceneName, setSceneName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +83,28 @@ export function GmPanel({ game, viewedScene, onView, onGameChange, onReload }: P
             {t('gm.newCode')}
           </button>
         </div>
+      </section>
+
+      <section className="stack">
+        <h4>{t('gm.alsoPlay')}</h4>
+        <select
+          value={myCharacterId ?? ''}
+          disabled={busy}
+          onChange={(e) =>
+            void run(() =>
+              api(`/api/games/${game.id}/character`, { method: 'PUT', body: { characterId: e.target.value || null } }),
+            )
+          }
+          aria-label={t('gm.alsoPlay')}
+        >
+          <option value="">{t('gm.onlyGm')}</option>
+          {characters.map((character) => (
+            <option key={character.id} value={character.id}>
+              {character.name}
+            </option>
+          ))}
+        </select>
+        <small className="muted">{t('gm.alsoPlayHint')}</small>
       </section>
 
       <section className="stack">
