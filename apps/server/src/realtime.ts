@@ -171,6 +171,7 @@ export function setupRealtime(ctx: AppContext, log: FastifyBaseLogger): void {
         const { game, isGm } = currentGame();
         const input = parse(attackRollSchema, payload);
         const { result, message } = rollAttack(ctx, {
+          locale: user.locale,
           gameId: game.id,
           userId: user.id,
           isGm,

@@ -333,7 +333,6 @@
   },
   "attack": {
     "title": "Atacar a {{target}}",
-    "chooseSpell": "¿Con qué conjuro?",
     "bonus": "ataque {{bonus}}",
     "slot": "Espacio de conjuro",
     "rollAttack": "Tirar ataque",
@@ -358,7 +357,11 @@
       "resistant": "Resistente (mitad)",
       "immune": "Inmune",
       "vulnerable": "Vulnerable (doble)"
-    }
+    },
+    "attacker": "Atacante",
+    "chooseOption": "¿Con qué ataca?",
+    "creatureAction": "Acción",
+    "noOptionsGm": "Ese token no tiene ataques: elige una criatura del bestiario o un personaje con conjuros de ataque."
   },
   "hp": {
     "title": "PV de {{name}}",

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import {
   LIMITS,
   createGameSchema,
@@ -97,11 +98,18 @@ export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void 
     return { ok: true };
   });
 
-  /** Conjuros con los que el personaje del usuario puede atacar. */
+  /**
+   * Opciones de ataque: las del personaje propio o, para el GM, las del token que elija
+   * (?attacker=<tokenId>). `lang` da los nombres de las acciones en ese idioma.
+   */
   app.get<GameParams>('/api/games/:id/attack-options', async (request) => {
     const user = requireUser(request);
-    requireMember(store, request.params.id, user.id);
-    return attackOptions(ctx, request.params.id, user.id);
+    const { isGm } = requireMember(store, request.params.id, user.id);
+    const query = parse(
+      z.object({ attacker: z.string().uuid().optional(), lang: z.enum(['en', 'es']).default('en') }),
+      request.query,
+    );
+    return attackOptions(ctx, { gameId: request.params.id, userId: user.id, isGm, attackerTokenId: query.attacker }, query.lang);
   });
 
   app.post<GameParams>('/api/games/:id/invite-code', async (request) => {

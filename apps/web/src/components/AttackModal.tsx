@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatModifier, type AttackOption, type AttackResult, type DamageResult, type Token } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
+import { useCompendiumLang } from '../lib/compendium';
 import type { GameSocket } from '../lib/socket';
 
 interface Props {
@@ -9,14 +10,28 @@ interface Props {
   target: Token;
   socket: GameSocket | null;
   onClose: () => void;
+  /** Si es el GM, puede elegir con qué token ataca. */
+  isGm: boolean;
+  /** Tokens de la escena (para elegir atacante). */
+  tokens: Token[];
+  userId: string;
 }
 
 /**
  * Ventana de ataque: elegir conjuro → tirar ataque contra la CA del objetivo →
  * si impacta, tirar daño. Las tiradas las hace el servidor y salen en el chat.
  */
-export function AttackModal({ gameId, target, socket, onClose }: Props) {
+export function AttackModal({ gameId, target, socket, onClose, isGm, tokens, userId }: Props) {
   const { t } = useTranslation();
+  const lang = useCompendiumLang();
+  // El GM elige el atacante: su propio personaje si juega, o la primera criatura de otro bando.
+  const attackers = isGm ? tokens.filter((token) => token.id !== target.id && !token.defeated) : [];
+  const [attackerId, setAttackerId] = useState<string | null>(() => {
+    if (!isGm) return null;
+    const own = attackers.find((token) => token.ownerId === userId && token.characterId);
+    const opposing = attackers.find((token) => token.creatureKey && token.disposition !== target.disposition);
+    return (own ?? opposing ?? attackers.find((token) => token.creatureKey) ?? attackers[0])?.id ?? null;
+  });
   const [options, setOptions] = useState<AttackOption[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [slotLevel, setSlotLevel] = useState<number | null>(null);
@@ -26,17 +41,23 @@ export function AttackModal({ gameId, target, socket, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api<AttackOption[]>(`/api/games/${gameId}/attack-options`)
+    if (isGm && !attackerId) {
+      setOptions([]);
+      return;
+    }
+    setOptions(null);
+    setError(null);
+    const params = new URLSearchParams({ lang });
+    if (isGm && attackerId) params.set('attacker', attackerId);
+    api<AttackOption[]>(`/api/games/${gameId}/attack-options?${params.toString()}`)
       .then((list) => {
         setOptions(list);
         const first = list[0];
-        if (first) {
-          setSelectedId(first.spellId);
-          setSlotLevel(first.slotLevels[0] ?? null);
-        }
+        setSelectedId(first?.optionId ?? null);
+        setSlotLevel(first?.slotLevels[0] ?? null);
       })
       .catch((err: unknown) => setError(errorMessage(err)));
-  }, [gameId]);
+  }, [gameId, isGm, attackerId, lang]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -46,9 +67,10 @@ export function AttackModal({ gameId, target, socket, onClose }: Props) {
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const selected = options?.find((option) => option.spellId === selectedId) ?? null;
+  const selected = options?.find((option) => option.optionId === selectedId) ?? null;
   const damageType = (type: string | null) => (type ? t(`compendium.damageTypes.${type}`, { defaultValue: type }) : '');
-  const levelName = (level: number) => (level === 0 ? t('sheet.cantrips') : t('sheet.spellLevel', { level }));
+  const levelName = (level: number | null) =>
+    level === null ? t('attack.creatureAction') : level === 0 ? t('sheet.cantrips') : t('sheet.spellLevel', { level });
 
   function rollAttack() {
     if (!socket || !selected) return;
@@ -56,7 +78,12 @@ export function AttackModal({ gameId, target, socket, onClose }: Props) {
     setError(null);
     socket.emit(
       'attack:roll',
-      { targetTokenId: target.id, spellId: selected.spellId, ...(slotLevel ? { slotLevel } : {}) },
+      {
+        targetTokenId: target.id,
+        optionId: selected.optionId,
+        ...(slotLevel ? { slotLevel } : {}),
+        ...(isGm && attackerId ? { attackerTokenId: attackerId } : {}),
+      },
       (response) => {
         setBusy(false);
         if (response.ok) setAttack(response.data);
@@ -103,22 +130,35 @@ export function AttackModal({ gameId, target, socket, onClose }: Props) {
         </header>
 
         <div className="modal__body stack">
+          {isGm && !attack && (
+            <label className="field">
+              <span>{t('attack.attacker')}</span>
+              <select value={attackerId ?? ''} onChange={(e) => setAttackerId(e.target.value || null)}>
+                {attackers.length === 0 && <option value="">—</option>}
+                {attackers.map((token) => (
+                  <option key={token.id} value={token.id}>
+                    {token.label} · {t(`tokens.dispositions.${token.disposition}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {error && <p className="error">{error}</p>}
           {options === null && !error && <p className="muted">{t('common.loading')}</p>}
-          {options?.length === 0 && <p className="muted">{t('attack.noOptions')}</p>}
+          {options?.length === 0 && <p className="muted">{isGm ? t('attack.noOptionsGm') : t('attack.noOptions')}</p>}
 
           {options && options.length > 0 && !attack && (
             <>
               <fieldset className="options options--single">
-                <legend>{t('attack.chooseSpell')}</legend>
+                <legend>{t('attack.chooseOption')}</legend>
                 {options.map((option) => (
-                  <label key={option.spellId} className="option">
+                  <label key={option.optionId} className="option">
                     <input
                       type="radio"
-                      name="attack-spell"
-                      checked={option.spellId === selectedId}
+                      name="attack-option"
+                      checked={option.optionId === selectedId}
                       onChange={() => {
-                        setSelectedId(option.spellId);
+                        setSelectedId(option.optionId);
                         setSlotLevel(option.slotLevels[0] ?? null);
                       }}
                     />

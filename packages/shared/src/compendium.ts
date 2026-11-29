@@ -93,6 +93,17 @@ export interface CompendiumCreatureAction {
   /** ACTION, BONUS_ACTION, REACTION, LEGENDARY_ACTION… */
   type: string;
   legendaryCost: number | null;
+  /** Datos de la tirada si la acción es un ataque. */
+  attack?: {
+    toHit: number;
+    damage: string | null;
+    damageType: string | null;
+    extraDamage: string | null;
+    extraDamageType: string | null;
+    reach: number | null;
+    range: number | null;
+    longRange: number | null;
+  } | null;
 }
 
 export interface CompendiumCreature {

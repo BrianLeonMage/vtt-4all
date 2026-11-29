@@ -175,6 +175,27 @@ function importItems() {
 
 function importCreatures() {
   const actions = groupBy(load('CreatureAction'), 'parent');
+  const attacks = new Map(load('CreatureActionAttack').map((row) => [row.fields.parent, row.fields]));
+  const dice = (count, die, bonus) => {
+    if (!count || !die) return bonus ? String(bonus) : null;
+    const base = `${count}${String(die).toLowerCase()}`;
+    return bonus ? `${base}${bonus > 0 ? '+' : ''}${bonus}` : base;
+  };
+  /** Datos de la tirada de ataque de una acción, si la tiene. */
+  const attackOf = (actionPk) => {
+    const a = attacks.get(actionPk);
+    if (!a) return null;
+    return {
+      toHit: a.to_hit_mod,
+      damage: dice(a.damage_die_count, a.damage_die_type, a.damage_bonus),
+      damageType: a.damage_type ?? null,
+      extraDamage: dice(a.extra_damage_die_count, a.extra_damage_die_type, a.extra_damage_bonus),
+      extraDamageType: a.extra_damage_type ?? null,
+      reach: num(a.reach),
+      range: num(a.range),
+      longRange: num(a.long_range),
+    };
+  };
   const traits = groupBy(load('CreatureTrait'), 'parent');
   const skillNames = {
     acrobatics: 'acrobatics', animal_handling: 'animalHandling', arcana: 'arcana', athletics: 'athletics',
@@ -235,11 +256,12 @@ function importCreatures() {
         traits: (traits.get(pk) ?? []).map(({ fields }) => ({ name: fields.name, desc: fields.desc })),
         actions: (actions.get(pk) ?? [])
           .sort((a, b) => (a.fields.order_in_statblock ?? 0) - (b.fields.order_in_statblock ?? 0))
-          .map(({ fields }) => ({
+          .map(({ pk: actionPk, fields }) => ({
             name: fields.name,
             desc: fields.desc,
             type: fields.action_type,
             legendaryCost: num(fields.legendary_action_cost),
+            attack: attackOf(actionPk),
           })),
       };
     })

@@ -59,8 +59,8 @@ function setup() {
 describe('Ataques con conjuros', () => {
   it('solo ofrece conjuros del compendio con tirada de ataque', () => {
     const { ctx, base } = setup();
-    const options = attackOptions(ctx, base.gameId, base.userId);
-    expect(options.map((option) => option.spellId)).toEqual(['fb']);
+    const options = attackOptions(ctx, base);
+    expect(options.map((option) => option.optionId)).toEqual(['fb']);
     // INT 17 → +3, competencia +2
     expect(options[0]?.attackBonus).toBe(5);
     expect(options[0]?.damage).toBe('1d10');
@@ -70,7 +70,7 @@ describe('Ataques con conjuros', () => {
     const { ctx, base, goblin } = setup();
     const ac = ctx.compendium.creature('goblin-warrior')!.armorClass;
     for (let i = 0; i < 200; i++) {
-      const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'fb' });
+      const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, optionId: 'fb' });
       if (result.natural === 20) expect(result.hit).toBe(true);
       else if (result.natural === 1) expect(result.hit).toBe(false);
       else expect(result.hit).toBe(result.roll.total >= ac);
@@ -81,7 +81,7 @@ describe('Ataques con conjuros', () => {
   it('sin CA conocida el resultado queda para el GM', () => {
     const { ctx, base, dummy } = setup();
     for (let i = 0; i < 50; i++) {
-      const { result } = rollAttack(ctx, { ...base, targetTokenId: dummy.id, spellId: 'fb' });
+      const { result } = rollAttack(ctx, { ...base, targetTokenId: dummy.id, optionId: 'fb' });
       if (result.natural !== 1 && result.natural !== 20) expect(result.hit).toBeNull();
     }
   });
@@ -91,7 +91,7 @@ describe('Ataques con conjuros', () => {
     let checkedHit = false;
     let checkedMiss = false;
     for (let i = 0; i < 300 && !(checkedHit && checkedMiss); i++) {
-      const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'fb' });
+      const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, optionId: 'fb' });
       if (result.hit === false) {
         expect(() => rollDamage(ctx, { gameId: base.gameId, userId: base.userId, attackId: result.attackId })).toThrow();
         checkedMiss = true;
@@ -108,16 +108,16 @@ describe('Ataques con conjuros', () => {
 
   it('rechaza conjuros sin ataque y objetivos ocultos para jugadores', () => {
     const { ctx, store, base, goblin } = setup();
-    expect(() => rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'mm' })).toThrow();
+    expect(() => rollAttack(ctx, { ...base, targetTokenId: goblin.id, optionId: 'mm' })).toThrow();
     store.updateToken(goblin.id, { hidden: true });
-    expect(() => rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'fb' })).toThrow();
+    expect(() => rollAttack(ctx, { ...base, targetTokenId: goblin.id, optionId: 'fb' })).toThrow();
   });
 
   it('el daño se resta de los PV del objetivo', () => {
     const { ctx, store, base, goblin } = setup();
     for (let i = 0; i < 300; i++) {
       const before = store.findToken(goblin.id)!.hp!.current;
-      const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, spellId: 'fb' });
+      const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, optionId: 'fb' });
       if (result.hit === false) continue;
       const { roll, applied } = rollDamage(ctx, { gameId: base.gameId, userId: base.userId, attackId: result.attackId });
       expect(applied?.amount).toBe(roll.total);
@@ -134,9 +134,42 @@ describe('Ataques con conjuros', () => {
       sceneId: scene, characterId: character.id, ownerId: base.userId, label: 'Mira', image: null,
       x: 0, y: 0, size: 1, hidden: false, creatureKey: null, disposition: 'ally',
     });
-    const result = applyDamage(ctx, base.gameId, token.id, 999, 'fire');
+    const result = applyDamage(ctx, base.gameId, token.id, [{ total: 999, type: 'fire' }]);
     expect(result).toMatchObject({ defeated: true });
     expect(store.findCharacter(character.id)!.sheet.currentHp).toBe(0);
+  });
+
+  it('el GM ataca con una criatura usando sus acciones de ataque', () => {
+    const { ctx, store, base, goblin, character } = setup();
+    const scene = store.findGame(base.gameId)!.activeSceneId!;
+    const pc = store.createToken({
+      sceneId: scene, characterId: character.id, ownerId: base.userId, label: 'Mira', image: null,
+      x: 0, y: 0, size: 1, hidden: false, creatureKey: null, disposition: 'ally',
+    });
+    const gmId = store.findGame(base.gameId)!.gmId;
+    const gm = { gameId: base.gameId, userId: gmId, isGm: true, activeSceneId: scene };
+    const options = attackOptions(ctx, { ...gm, attackerTokenId: goblin.id });
+    expect(options.map((option) => option.kind)).toEqual(['action', 'action']);
+    expect(options[0]).toMatchObject({ attackBonus: 4, damage: '1d6+2', damageType: 'slashing' });
+
+    // Un jugador no puede atacar con tokens ajenos.
+    expect(() => attackOptions(ctx, { ...base, attackerTokenId: goblin.id })).toThrow();
+    // Ni el goblin puede atacarse a sí mismo.
+    expect(() => rollAttack(ctx, { ...gm, attackerTokenId: goblin.id, targetTokenId: goblin.id, optionId: 'action:0' })).toThrow();
+
+    for (let i = 0; i < 300; i++) {
+      const before = store.findCharacter(character.id)!.sheet.currentHp;
+      if (before === 0) store.updateCharacter(character.id, { ...store.findCharacter(character.id)!.data, currentHp: 99 });
+      const { result } = rollAttack(ctx, { ...gm, attackerTokenId: goblin.id, targetTokenId: pc.id, optionId: 'action:0' });
+      expect(result.hit === null).toBe(false); // la CA del personaje se conoce
+      if (!result.hit) continue;
+      const hpBefore = store.findCharacter(character.id)!.sheet.currentHp;
+      const { roll, applied } = rollDamage(ctx, { gameId: base.gameId, userId: gmId, attackId: result.attackId });
+      expect(roll.total).toBeGreaterThanOrEqual(result.crit ? 4 : 3);
+      expect(store.findCharacter(character.id)!.sheet.currentHp).toBe(Math.max(0, hpBefore - applied!.amount));
+      return;
+    }
+    throw new Error('El goblin nunca impactó');
   });
 
   it('aplica inmunidad, resistencia y vulnerabilidad', () => {

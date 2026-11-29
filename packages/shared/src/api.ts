@@ -241,11 +241,13 @@ export function adjustDamage(
 
 // ---------- Ataques ----------
 
-/** Un conjuro de la hoja que se puede usar para atacar. */
+/** Algo con lo que se puede atacar: un conjuro de la hoja o una acción de ataque de una criatura. */
 export interface AttackOption {
-  spellId: string;
+  optionId: string;
+  kind: 'spell' | 'action';
   name: string;
-  level: number;
+  /** Nivel del conjuro; null en las acciones de criaturas. */
+  level: number | null;
   /** Niveles de espacio con los que se puede lanzar (vacío en los trucos). */
   slotLevels: number[];
   attackBonus: number;
@@ -256,8 +258,10 @@ export interface AttackOption {
 
 export const attackRollSchema = z.object({
   targetTokenId: z.string().uuid(),
-  spellId: z.string().min(1).max(40),
+  optionId: z.string().min(1).max(60),
   slotLevel: z.number().int().min(1).max(9).optional(),
+  /** Solo el GM: token con el que ataca (criatura o personaje). Sin él, ataca el personaje propio. */
+  attackerTokenId: z.string().uuid().optional(),
 });
 
 export const attackDamageSchema = z.object({ attackId: z.string().uuid() });

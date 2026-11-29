@@ -191,8 +191,8 @@ export function GamePage() {
   const menuItems: MenuItem[] = [];
   if (menuToken) {
     const ownsToken = menuToken.ownerId === user.id;
-    // Atacar: cualquier token que no sea el propio, si juegas con un personaje.
-    if (myCharacterId && menuToken.characterId !== myCharacterId) {
+    // Atacar: el GM con el token que elija; un jugador, con su personaje contra cualquier otro token.
+    if (isGm || (myCharacterId && menuToken.characterId !== myCharacterId)) {
       menuItems.push({ label: t('tokens.menu.attack'), onSelect: () => setAttackTargetId(menuToken.id) });
     }
     if (isGm || (ownsToken && menuToken.characterId)) {
@@ -363,6 +363,9 @@ export function GamePage() {
           target={scene.tokens.find((token) => token.id === attackTargetId)!}
           socket={socket}
           onClose={closeAttack}
+          isGm={isGm}
+          tokens={scene.tokens}
+          userId={user.id}
         />
       )}
       {hpTokenId && scene?.tokens.some((token) => token.id === hpTokenId) && (
