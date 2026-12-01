@@ -68,13 +68,18 @@ apps/
   web/        Cliente (React + Vite)
 packages/
   shared/     Tipos, límites, reglas y motor de dados compartidos
-docs/         Roadmap, decisiones y licencias de contenido
-scripts/      Instalación
+content/books Libros de reglas que vienen con Vtt-4all (el SRD 5.2)
+docs/         Roadmap, decisiones, formato de libros y licencias de contenido
+scripts/      Instalación e importación del SRD
 ```
 
 ## Contenido y licencias
 
 El código es MIT. El contenido de reglas viene del SRD 5.2, publicado bajo CC-BY-4.0; los detalles de atribución están en [docs/contenido-y-licencias.md](docs/contenido-y-licencias.md).
+
+### Libros de reglas propios
+
+Cada servidor puede importar sus propios libros de reglas (subclases, conjuros, objetos, criaturas o unas reglas completas) desde la página *Libros de reglas*. Cómo escribir uno, campo por campo: [docs/guia-libros.md](docs/guia-libros.md). El diseño del formato está en [docs/formato-libros.md](docs/formato-libros.md).
 
 Vtt-4all no está afiliado a Wizards of the Coast, Foundry Gaming ni The Forge. "Compatible con el JSON de Forge VTT" describe un formato de importación, no una asociación.
 

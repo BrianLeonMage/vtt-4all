@@ -3,6 +3,9 @@
 > **Estado:** implementado. Los esquemas viven en `packages/shared/src/book.ts`, la resolución de reglas
 > en `packages/shared/src/rules.ts` y la biblioteca del servidor en `apps/server/src/library.ts`.
 > Hay un ejemplo en [`ejemplos/libro-ejemplo.json`](ejemplos/libro-ejemplo.json).
+>
+> **¿Quieres escribir un libro?** La referencia campo por campo está en [guia-libros.md](guia-libros.md).
+> Este documento explica el diseño y las decisiones.
 > Pendiente: importar libros en `.zip` (por ahora solo el archivo `.json` único).
 
 ## Idea
