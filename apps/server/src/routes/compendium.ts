@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { spellAccess } from '@vtt4all/shared';
 import { requireUser, type AppContext } from '../context.js';
 import { notFound, parse } from '../lib/errors.js';
 
@@ -18,6 +19,8 @@ const spellQuery = z.object({
   q: z.string().max(80).optional(),
   level: z.coerce.number().int().min(0).max(9).optional(),
   class: z.string().max(40).optional(),
+  /** Solo los conjuros que este personaje puede aprender a su nivel. */
+  character: z.string().max(60).optional(),
 });
 const itemQuery = z.object({
   lang,
@@ -31,16 +34,24 @@ const creatureQuery = z.object({
 });
 
 /** Compendio del SRD 5.2 (solo lectura, para usuarios con sesión). */
-export function registerCompendiumRoutes(app: FastifyInstance, { compendium }: AppContext): void {
+export function registerCompendiumRoutes(app: FastifyInstance, { compendium, store }: AppContext): void {
   app.get('/api/compendium', async (request) => {
     requireUser(request);
     return { ...compendium.meta, translation: compendium.translationMeta };
   });
 
   app.get('/api/compendium/spells', async (request) => {
-    requireUser(request);
+    const user = requireUser(request);
     const query = parse(spellQuery, request.query);
-    return compendium.searchSpells({ q: query.q, level: query.level, classId: query.class }, query.lang);
+    let access;
+    if (query.character) {
+      const character = store.findCharacter(query.character);
+      if (!character || (character.ownerId !== user.id && !store.isCharacterInGameOf(character.id, user.id))) {
+        throw notFound('Personaje no encontrado');
+      }
+      access = spellAccess(character.data);
+    }
+    return compendium.searchSpells({ q: query.q, level: query.level, classId: query.class, access }, query.lang);
   });
 
   app.get<KeyParams>('/api/compendium/spells/:key', async (request) => {

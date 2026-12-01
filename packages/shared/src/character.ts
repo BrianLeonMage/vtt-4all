@@ -4,6 +4,7 @@ import {
   BACKGROUND_IDS,
   CLASSES,
   CLASS_IDS,
+  MAX_LEVEL,
   POINT_BUY_BUDGET,
   POINT_BUY_COST,
   SKILLS,
@@ -129,6 +130,8 @@ export const characterInputSchema = z
     backgroundBonus: backgroundBonusSchema,
     classSkills: z.array(z.enum(SKILL_IDS as [SkillId, ...SkillId[]])),
     notes: z.string().max(4000).default(''),
+    /** Nivel del personaje (1 a 20). */
+    level: z.number().int().min(1).max(MAX_LEVEL).default(1),
     /** PV actuales; si falta, se usa el máximo. */
     currentHp: z.number().int().min(0).optional(),
     inventory: z.array(inventoryItemSchema).max(200).default([]),
@@ -150,7 +153,7 @@ export interface RuleIssue {
 
 /** Reglas de creación de nivel 1. Se usan en el servidor (validación) y en el cuestionario (avisos). */
 export function characterRuleIssues(
-  input: Omit<CharacterInput, 'notes' | 'currentHp' | 'inventory' | 'currency' | 'spells'>,
+  input: Omit<CharacterInput, 'notes' | 'level' | 'currentHp' | 'inventory' | 'currency' | 'spells'>,
 ): RuleIssue[] {
   const issues: RuleIssue[] = [];
   const species = SPECIES[input.speciesId];
@@ -271,18 +274,33 @@ export function weaponAttack(
 }
 
 /** Completa los campos que agregaron versiones más nuevas, para personajes guardados antes. */
-export function withDefaults(data: Omit<CharacterInput, 'inventory' | 'currency' | 'spells'> & Partial<CharacterInput>): CharacterInput {
+export function withDefaults(
+  data: Omit<CharacterInput, 'level' | 'inventory' | 'currency' | 'spells'> & Partial<CharacterInput>,
+): CharacterInput {
   return {
     ...data,
+    level: data.level ?? 1,
     inventory: data.inventory ?? [],
     currency: { ...EMPTY_CURRENCY, ...data.currency },
     spells: data.spells ?? [],
   };
 }
 
-/** Calcula la hoja de nivel 1 a partir de lo elegido en el cuestionario. */
+/**
+ * PV máximos con PV promedio: el dado de golpe completo a nivel 1 y, en cada nivel
+ * siguiente, la mitad del dado más 1. Cada nivel suma la Constitución (mínimo 1 PV por nivel).
+ */
+export function maxHitPoints(hitDie: number, level: number, conMod: number): number {
+  const first = Math.max(1, hitDie + conMod);
+  const perLevel = Math.max(1, hitDie / 2 + 1 + conMod);
+  return first + (level - 1) * perLevel;
+}
+
+export const levelUpdateSchema = z.object({ level: z.number().int().min(1).max(MAX_LEVEL) });
+
+/** Calcula la hoja a partir de lo elegido en el cuestionario y del nivel. */
 export function computeSheet(input: CharacterInput): ComputedSheet {
-  const level = 1;
+  const level = Math.max(1, Math.min(input.level ?? 1, MAX_LEVEL));
   const pb = proficiencyBonus(level);
   const cls = CLASSES[input.classId];
   const background = BACKGROUNDS[input.backgroundId];
@@ -314,7 +332,7 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
     }),
   ) as ComputedSheet['skills'];
 
-  const maxHp = Math.max(1, cls.hitDie + modifiers.con);
+  const maxHp = maxHitPoints(cls.hitDie, level, modifiers.con);
   const equipped = (input.inventory ?? []).filter((item) => item.equipped && item.stats);
   const spellAttackItemBonus = Math.max(0, ...equipped.map((item) => item.stats?.spellAttackBonus ?? 0));
   const castingAbility = (cls as ClassData).spellcasting;

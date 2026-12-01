@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { LIMITS, characterExtrasSchema, characterInputSchema, hpUpdateSchema } from '@vtt4all/shared';
+import { LIMITS, characterExtrasSchema, characterInputSchema, computeSheet, hpUpdateSchema, levelUpdateSchema } from '@vtt4all/shared';
 import { requireUser, type AppContext } from '../context.js';
 import { conflict, forbidden, notFound, parse } from '../lib/errors.js';
 import { broadcastCharacterTokens } from '../tokens.js';
@@ -39,9 +39,10 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
     if (!isOwner) throw forbidden();
     const input = parse(characterInputSchema, request.body);
-    // El cuestionario no edita inventario, conjuros ni PV actuales: se conservan.
+    // El cuestionario no edita nivel, inventario, conjuros ni PV actuales: se conservan.
     const updated = store.updateCharacter(character.id, {
       ...input,
+      level: character.data.level,
       currentHp: character.data.currentHp,
       inventory: character.data.inventory,
       currency: character.data.currency,
@@ -57,6 +58,20 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     const { character } = loadCharacter(request.params.id, user.id, true);
     const { currentHp } = parse(hpUpdateSchema, request.body);
     const updated = store.updateCharacter(character.id, { ...character.data, currentHp: Math.min(currentHp, character.sheet.maxHp) });
+    broadcastCharacterTokens(ctx, character.id);
+    return updated;
+  });
+
+  /** Subir o bajar de nivel: lo hace el dueño. Al subir, los PV actuales suman lo que ganan los máximos. */
+  app.patch<IdParams>('/api/characters/:id/level', async (request) => {
+    const user = requireUser(request);
+    const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
+    if (!isOwner) throw forbidden();
+    const { level } = parse(levelUpdateSchema, request.body);
+    const before = character.sheet;
+    const maxHp = computeSheet({ ...character.data, level }).maxHp;
+    const currentHp = Math.max(0, Math.min(before.currentHp + Math.max(0, maxHp - before.maxHp), maxHp));
+    const updated = store.updateCharacter(character.id, { ...character.data, level, currentHp });
     broadcastCharacterTokens(ctx, character.id);
     return updated;
   });

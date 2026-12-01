@@ -63,6 +63,7 @@ const initialInput: CharacterInput = {
   backgroundBonus: defaultBonus('soldier'),
   classSkills: [],
   notes: '',
+  level: 1,
   inventory: [],
   currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
   spells: [],

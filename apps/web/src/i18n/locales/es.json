@@ -173,7 +173,7 @@
     "castingAbility": "Aptitud mágica",
     "spellSaveDc": "CD de salvación",
     "spellAttack": "Ataque de conjuro",
-    "noSpellcasting": "Esta clase no lanza conjuros a nivel 1, pero puedes anotar los de tu dote u objetos.",
+    "noSpellcasting": "Esta clase no lanza conjuros, pero puedes anotar los de tu dote u objetos.",
     "prepared": "Preparado",
     "noNotes": "Sin descripción.",
     "noSpells": "Todavía no hay conjuros.",
@@ -184,7 +184,11 @@
     "spellNotes": "Descripción, alcance, duración…",
     "details": "Ver detalles",
     "notProficient": "sin competencia",
-    "equipHint": "Equipa armas y armaduras (casilla de la izquierda) para usarlas en ataques y en tu CA."
+    "equipHint": "Equipa armas y armaduras (casilla de la izquierda) para usarlas en ataques y en tu CA.",
+    "levelUp": "Subir de nivel",
+    "levelDown": "Bajar de nivel",
+    "spellsForLevel": "A nivel {{level}} puedes aprender: {{levels}}.",
+    "noSpellAccess": "El compendio no tiene conjuros para tu personaje a este nivel."
   },
   "wizard": {
     "title": "Nuevo personaje",

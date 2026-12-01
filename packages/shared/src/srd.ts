@@ -322,3 +322,93 @@ export function suggestClasses(styles: PlayStyle[]): ClassId[] {
     .sort((a, b) => b.score - a.score)
     .map((entry) => entry.id);
 }
+
+// ---------- Niveles y acceso a conjuros ----------
+
+export const MAX_LEVEL = 20;
+
+/**
+ * Cómo progresa la magia de cada clase (reglas 2024):
+ * - full: lanzadores completos (bardo, clérigo, druida, hechicero, mago);
+ * - half: medio lanzadores (paladín, explorador), sin trucos de clase;
+ * - pact: magia de pacto del brujo (hasta nivel 5) y Arcanum místico (6 a 9);
+ * - null: la clase no lanza conjuros.
+ */
+export const CLASS_CASTER: Record<ClassId, 'full' | 'half' | 'pact' | null> = {
+  barbarian: null,
+  bard: 'full',
+  cleric: 'full',
+  druid: 'full',
+  fighter: null,
+  monk: null,
+  paladin: 'half',
+  ranger: 'half',
+  rogue: null,
+  sorcerer: 'full',
+  warlock: 'pact',
+  wizard: 'full',
+};
+
+/** Nivel de conjuro más alto que la clase puede lanzar a un nivel de personaje, o `null` si no lanza conjuros. */
+export function maxSpellLevel(classId: ClassId, level: number): number | null {
+  const lvl = Math.max(1, Math.min(level, MAX_LEVEL));
+  switch (CLASS_CASTER[classId]) {
+    case 'full':
+      return Math.min(9, Math.ceil(lvl / 2));
+    case 'half':
+      return Math.min(5, Math.ceil(lvl / 4));
+    case 'pact':
+      if (lvl >= 17) return 9;
+      if (lvl >= 15) return 8;
+      if (lvl >= 13) return 7;
+      if (lvl >= 11) return 6;
+      return Math.min(5, Math.ceil(lvl / 2));
+    default:
+      return null;
+  }
+}
+
+/** Una lista de conjuros a la que el personaje tiene acceso. */
+export interface SpellList {
+  /** Clase cuya lista de conjuros se usa. */
+  classId: ClassId;
+  cantrips: boolean;
+  /** Nivel más alto (1 a 9); 0 si solo trucos. */
+  maxLevel: number;
+}
+
+/** Listas de conjuro de la dote de origen Iniciado en la magia, según el trasfondo. */
+const MAGIC_INITIATE: Partial<Record<BackgroundId, ClassId>> = { acolyte: 'cleric', sage: 'wizard' };
+
+/**
+ * Conjuros que un personaje puede ver y aprender: los de su clase hasta el nivel que
+ * puede lanzar, más los trucos y conjuros de nivel 1 de Iniciado en la magia.
+ */
+export function spellAccess(character: { classId: ClassId; backgroundId: BackgroundId; level: number }): SpellList[] {
+  const lists: SpellList[] = [];
+  const max = maxSpellLevel(character.classId, character.level);
+  if (max !== null) {
+    lists.push({ classId: character.classId, cantrips: CLASS_CASTER[character.classId] !== 'half', maxLevel: max });
+  }
+  const initiate = MAGIC_INITIATE[character.backgroundId];
+  if (initiate) lists.push({ classId: initiate, cantrips: true, maxLevel: 1 });
+  return lists;
+}
+
+/** Si un conjuro (por nivel y clases) está en alguna de las listas. */
+export function canAccessSpell(lists: SpellList[], spell: { level: number; classes: readonly string[] }): boolean {
+  return lists.some(
+    (list) =>
+      spell.classes.includes(list.classId) && (spell.level === 0 ? list.cantrips : spell.level <= list.maxLevel),
+  );
+}
+
+/** Niveles de conjuro (0 = trucos) disponibles en las listas, de menor a mayor. */
+export function accessibleSpellLevels(lists: SpellList[]): number[] {
+  const levels = new Set<number>();
+  for (const list of lists) {
+    if (list.cantrips) levels.add(0);
+    for (let level = 1; level <= list.maxLevel; level++) levels.add(level);
+  }
+  return [...levels].sort((a, b) => a - b);
+}

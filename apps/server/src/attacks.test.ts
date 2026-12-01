@@ -67,6 +67,17 @@ describe('Ataques con conjuros', () => {
     expect(options[0]?.damage).toBe('1d10');
   });
 
+  it('los espacios de conjuro llegan hasta el nivel que el personaje puede lanzar y los trucos escalan', () => {
+    const { ctx, store, base, character } = setup();
+    const orb = { id: 'orb', name: 'Orbe cromático', level: 1, school: 'evocation' as const, prepared: true, notes: '', ref: 'chromatic-orb' };
+    store.updateCharacter(character.id, { ...character.data, spells: [...character.data.spells, orb] });
+    expect(attackOptions(ctx, base).find((option) => option.optionId === 'orb')?.slotLevels).toEqual([1]);
+    store.updateCharacter(character.id, { ...store.findCharacter(character.id)!.data, level: 5 });
+    const options = attackOptions(ctx, base);
+    expect(options.find((option) => option.optionId === 'orb')?.slotLevels).toEqual([1, 2, 3]);
+    expect(options.find((option) => option.optionId === 'fb')?.damage).toBe('2d10');
+  });
+
   it('compara la tirada con la CA del objetivo y respeta 1 y 20 naturales', () => {
     const { ctx, base, goblin } = setup();
     const ac = ctx.compendium.creature('goblin-warrior')!.armorClass;

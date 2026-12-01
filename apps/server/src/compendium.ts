@@ -10,7 +10,9 @@ import type {
   CompendiumMeta,
   CompendiumSpell,
   CompendiumSpellSummary,
+  SpellList,
 } from '@vtt4all/shared';
+import { canAccessSpell } from '@vtt4all/shared';
 
 /**
  * Compendio local: el SRD 5.2 importado de Open5e (scripts/import-open5e.mjs).
@@ -109,10 +111,11 @@ export class Compendium {
     return this.data[locale].conditions;
   }
 
-  searchSpells(filters: { q?: string; level?: number; classId?: string }, locale: CompendiumLocale = 'en'): CompendiumSpellSummary[] {
+  searchSpells(filters: { q?: string; level?: number; classId?: string; access?: SpellList[] }, locale: CompendiumLocale = 'en'): CompendiumSpellSummary[] {
     return searchByName(this.data[locale].spells, filters.q, this.englishNames)
       .filter((spell) => filters.level === undefined || spell.level === filters.level)
       .filter((spell) => !filters.classId || spell.classes.includes(filters.classId))
+      .filter((spell) => !filters.access || canAccessSpell(filters.access, spell))
       .slice(0, MAX_RESULTS)
       .map(({ key, name, level, school, classes, ritual, concentration }) => ({ key, name, level, school, classes, ritual, concentration }));
   }

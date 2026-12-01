@@ -54,7 +54,13 @@ export function SheetModal({ characterId, userId, isGm, onClose }: Props) {
         <div className="modal__body">
           {error && <p className="error">{error}</p>}
           {!character && !error && <p className="muted">{t('common.loading')}</p>}
-          {character && <CharacterSheet character={character} canEdit={isOwner} canEditHp={isOwner || isGm} onChange={setCharacter} />}
+          {character && <CharacterSheet
+              character={character}
+              canEdit={isOwner}
+              canEditHp={isOwner || isGm}
+              showAllSpells={isGm}
+              onChange={setCharacter}
+            />}
         </div>
       </div>
     </div>

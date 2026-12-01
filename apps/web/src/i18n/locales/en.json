@@ -173,7 +173,7 @@
     "castingAbility": "Spellcasting ability",
     "spellSaveDc": "Spell save DC",
     "spellAttack": "Spell attack",
-    "noSpellcasting": "This class doesn't cast spells at level 1, but you can note those from your feat or items.",
+    "noSpellcasting": "This class doesn't cast spells, but you can note those from your feat or items.",
     "prepared": "Prepared",
     "noNotes": "No description.",
     "noSpells": "No spells yet.",
@@ -184,7 +184,11 @@
     "spellNotes": "Description, range, duration…",
     "details": "Show details",
     "notProficient": "not proficient",
-    "equipHint": "Equip weapons and armor (left checkbox) to use them in attacks and your AC."
+    "equipHint": "Equip weapons and armor (left checkbox) to use them in attacks and your AC.",
+    "levelUp": "Level up",
+    "levelDown": "Level down",
+    "spellsForLevel": "At level {{level}} you can learn: {{levels}}.",
+    "noSpellAccess": "The compendium has no spells for your character at this level."
   },
   "wizard": {
     "title": "New character",

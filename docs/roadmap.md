@@ -28,14 +28,16 @@ También en el MVP:
 - El GM ataca con el token que elija: criaturas del bestiario con sus acciones de ataque (bonificador, dados y tipo de daño del SRD) o personajes con sus conjuros.
 - Atacar desde el menú del token: elegir conjuro con tirada de ataque, comparar con la CA del objetivo en el servidor y, si impacta, tirar el daño (crítico con dados dobles).
 - Compendio SRD 5.2 local en inglés y español (según el idioma de la interfaz): buscar y agregar conjuros y objetos a la hoja; bestiario del GM con estadísticas de criaturas.
+- Niveles 1 a 20: el dueño sube o baja el nivel desde la hoja. PV máximos con el promedio del dado de golpe, bono de competencia, trucos que escalan y espacios de conjuro hasta el nivel que puede lanzar.
+- Los jugadores solo ven en el compendio los conjuros de su clase hasta el nivel que pueden lanzar (más los de Iniciado en la magia de su trasfondo); el GM ve todos.
 
-Fuera del MVP: editor de escenas completo, dados 3D, subir de nivel, combate, homebrew, e IA.
+Fuera del MVP: editor de escenas completo, dados 3D, rasgos de clase por nivel, combate, homebrew, e IA.
 
 ## Después del MVP
 
 - **0.1** — Hoja completa (diseño propio), dados 3D, importar JSON de Forge VTT / Foundry.
 - **0.2** — Editor de escenas y homebrew del GM (objetos y conjuros).
 - **0.3** — Iniciativa, PV, condiciones y monstruos de Open5e.
-- **0.4** — Subir de nivel, niebla de guerra, IA local con Ollama.
+- **0.4** — Rasgos de clase y subclases por nivel, niebla de guerra, IA local con Ollama.
 - **1.0** — Instalable en Linux y Termux, pulido, listo para desplegar en la nube.
 - **2.0** — Cuadrícula, generador de mapas y modo proyector para partidas presenciales.

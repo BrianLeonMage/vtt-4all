@@ -4,12 +4,15 @@ import {
   ABILITIES,
   ABILITY_NAMES,
   BACKGROUNDS,
+  MAX_LEVEL,
   SKILLS,
   SKILL_IDS,
   SPELL_SCHOOLS,
   SPELL_SCHOOL_IDS,
+  accessibleSpellLevels,
   computeSheet,
   formatModifier,
+  spellAccess,
   weaponAttack,
   type CharacterDetail,
   type CharacterExtras,
@@ -37,6 +40,8 @@ interface Props {
   canEdit: boolean;
   /** El dueño y el GM cambian los PV. */
   canEditHp: boolean;
+  /** El GM ve todo el compendio; los jugadores, solo los conjuros de su clase y nivel. */
+  showAllSpells?: boolean;
   onChange: (character: CharacterDetail) => void;
 }
 
@@ -87,7 +92,7 @@ function itemNotes(item: CompendiumItem, t: Translate, rarity: (value: string | 
 }
 
 /** Hoja de personaje con pestañas. Se usa en su página y dentro de la partida. */
-export function CharacterSheet({ character, canEdit, canEditHp, onChange }: Props) {
+export function CharacterSheet({ character, canEdit, canEditHp, showAllSpells = false, onChange }: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>('sheet');
   const [error, setError] = useState<string | null>(null);
@@ -117,6 +122,16 @@ export function CharacterSheet({ character, canEdit, canEditHp, onChange }: Prop
     }
   }
 
+  async function setLevel(level: number) {
+    if (level < 1 || level > MAX_LEVEL) return;
+    setError(null);
+    try {
+      onChange(await api<CharacterDetail>(`/api/characters/${character.id}/level`, { method: 'PATCH', body: { level } }));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
   return (
     <div className="sheet">
       <div className="tabs" role="tablist">
@@ -128,7 +143,7 @@ export function CharacterSheet({ character, canEdit, canEditHp, onChange }: Prop
       </div>
       {error && <p className="error">{error}</p>}
 
-      {tab === 'sheet' && <SheetTab character={character} canEditHp={canEditHp} onHp={setHp} />}
+      {tab === 'sheet' && <SheetTab character={character} canEdit={canEdit} canEditHp={canEditHp} onHp={setHp} onLevel={setLevel} />}
       {tab === 'inventory' && (
         <InventoryTab
           character={character}
@@ -137,14 +152,28 @@ export function CharacterSheet({ character, canEdit, canEditHp, onChange }: Prop
           onCurrency={(currency) => void saveExtras({ currency })}
         />
       )}
-      {tab === 'spells' && <SpellsTab character={character} canEdit={canEdit} onSpells={(spells) => void saveExtras({ spells })} />}
+      {tab === 'spells' && (
+        <SpellsTab character={character} canEdit={canEdit} restricted={!showAllSpells} onSpells={(spells) => void saveExtras({ spells })} />
+      )}
     </div>
   );
 }
 
 // ---------- Hoja ----------
 
-function SheetTab({ character, canEditHp, onHp }: { character: CharacterDetail; canEditHp: boolean; onHp: (hp: number) => Promise<void> }) {
+function SheetTab({
+  character,
+  canEdit,
+  canEditHp,
+  onHp,
+  onLevel,
+}: {
+  character: CharacterDetail;
+  canEdit: boolean;
+  canEditHp: boolean;
+  onHp: (hp: number) => Promise<void>;
+  onLevel: (level: number) => Promise<void>;
+}) {
   const { t } = useTranslation();
   const loc = useLoc();
   const { sheet, data } = character;
@@ -153,6 +182,27 @@ function SheetTab({ character, canEditHp, onHp }: { character: CharacterDetail; 
   return (
     <>
       <div className="stat-row">
+        <div className="stat">
+          <span>{t('sheet.level')}</span>
+          <div className="stepper">
+            {canEdit && (
+              <button type="button" disabled={sheet.level <= 1} onClick={() => void onLevel(sheet.level - 1)} aria-label={t('sheet.levelDown')}>
+                −
+              </button>
+            )}
+            <strong>{sheet.level}</strong>
+            {canEdit && (
+              <button
+                type="button"
+                disabled={sheet.level >= MAX_LEVEL}
+                onClick={() => void onLevel(sheet.level + 1)}
+                aria-label={t('sheet.levelUp')}
+              >
+                +
+              </button>
+            )}
+          </div>
+        </div>
         <div className="stat stat--hp">
           <span>{t('sheet.hp')}</span>
           <div className="stepper">
@@ -478,7 +528,18 @@ function InventoryTab({
 
 // ---------- Conjuros ----------
 
-function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetail; canEdit: boolean; onSpells: (spells: SpellEntry[]) => void }) {
+function SpellsTab({
+  character,
+  canEdit,
+  restricted,
+  onSpells,
+}: {
+  character: CharacterDetail;
+  canEdit: boolean;
+  /** Solo conjuros de la clase (y de Iniciado en la magia) hasta el nivel que puede lanzar. */
+  restricted: boolean;
+  onSpells: (spells: SpellEntry[]) => void;
+}) {
   const { t } = useTranslation();
   const loc = useLoc();
   const lang = useCompendiumLang();
@@ -491,6 +552,9 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
   const [showCompendium, setShowCompendium] = useState(false);
   const [filterLevel, setFilterLevel] = useState<number | ''>('');
   const [onlyMyClass, setOnlyMyClass] = useState(true);
+  const allLevels = Array.from({ length: 10 }, (_, value) => value);
+  const allowedLevels = restricted ? accessibleSpellLevels(spellAccess(character.data)) : allLevels;
+  const canLearn = allowedLevels.length > 0;
 
   async function addFromCompendium(summary: CompendiumSpellSummary) {
     const spell = await api<CompendiumSpell>(`/api/compendium/spells/${summary.key}?lang=${lang}`);
@@ -577,15 +641,27 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
       ))}
       {spells.length === 0 && <p className="muted">{t('sheet.noSpells')}</p>}
 
-      {canEdit && (
+      {canEdit && restricted && (
+        <p className="muted">
+          {canLearn
+            ? t('sheet.spellsForLevel', { level: character.sheet.level, levels: allowedLevels.map(levelName).join(', ') })
+            : t('sheet.noSpellAccess')}
+        </p>
+      )}
+
+      {canEdit && canLearn && (
         <button type="button" className="button--ghost" onClick={() => setShowCompendium(!showCompendium)}>
           {showCompendium ? t('compendium.hide') : t('compendium.searchSpells')}
         </button>
       )}
-      {canEdit && showCompendium && (
+      {canEdit && canLearn && showCompendium && (
         <CompendiumSearch<CompendiumSpellSummary>
           kind="spells"
-          params={{ level: filterLevel === '' ? undefined : filterLevel, class: onlyMyClass ? character.data.classId : undefined }}
+          params={{
+            level: filterLevel === '' || !allowedLevels.includes(filterLevel) ? undefined : filterLevel,
+            class: !restricted && onlyMyClass ? character.data.classId : undefined,
+            character: restricted ? character.id : undefined,
+          }}
           filters={
             <>
               <select
@@ -594,16 +670,18 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
                 aria-label={t('sheet.level')}
               >
                 <option value="">{t('compendium.allLevels')}</option>
-                {Array.from({ length: 10 }, (_, value) => (
+                {allowedLevels.map((value) => (
                   <option key={value} value={value}>
                     {levelName(value)}
                   </option>
                 ))}
               </select>
-              <label className="chip">
-                <input type="checkbox" checked={onlyMyClass} onChange={(e) => setOnlyMyClass(e.target.checked)} />
-                {t('compendium.onlyMyClass')}
-              </label>
+              {!restricted && (
+                <label className="chip">
+                  <input type="checkbox" checked={onlyMyClass} onChange={(e) => setOnlyMyClass(e.target.checked)} />
+                  {t('compendium.onlyMyClass')}
+                </label>
+              )}
             </>
           }
           describe={(entry) =>
@@ -614,6 +692,7 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
         />
       )}
 
+      {/* Anotar a mano queda libre: conjuros de dotes, objetos o lo que permita el GM. */}
       {canEdit && (
         <form className="card stack" onSubmit={addSpell}>
           <h4>{t('sheet.addSpell')}</h4>
@@ -622,7 +701,7 @@ function SpellsTab({ character, canEdit, onSpells }: { character: CharacterDetai
             <label className="field">
               <span>{t('sheet.level')}</span>
               <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>
-                {Array.from({ length: 10 }, (_, value) => (
+                {allLevels.map((value) => (
                   <option key={value} value={value}>
                     {levelName(value)}
                   </option>

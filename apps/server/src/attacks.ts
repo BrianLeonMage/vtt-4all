@@ -2,6 +2,7 @@ import {
   adjustDamage,
   doubleDice,
   roll,
+  spellAccess,
   spellAttackBonus,
   spellDamageAt,
   weaponAttack,
@@ -84,11 +85,14 @@ function prune(now = Date.now()): void {
 /** Conjuros de la hoja con tirada de ataque (los agregados desde el compendio). */
 function spellOptions(ctx: AppContext, character: CharacterDetail): ResolvedOption[] {
   const attackBonus = spellAttackBonus(character.sheet);
+  // Espacios de conjuro: hasta el nivel más alto que el personaje puede lanzar.
+  const maxSlot = Math.max(0, ...spellAccess(character.data).map((list) => list.maxLevel));
   return character.data.spells.flatMap((entry): ResolvedOption[] => {
     const spell = entry.ref ? ctx.compendium.spell(entry.ref) : undefined;
     if (!spell?.attack) return [];
     const type = spell.damageTypes[0] ?? null;
-    const slotLevels = spell.level === 0 ? [] : Array.from({ length: 10 - spell.level }, (_, index) => spell.level + index);
+    const topSlot = Math.max(spell.level, maxSlot);
+    const slotLevels = spell.level === 0 ? [] : Array.from({ length: topSlot - spell.level + 1 }, (_, index) => spell.level + index);
     return [
       {
         optionId: entry.id,
@@ -101,7 +105,7 @@ function spellOptions(ctx: AppContext, character: CharacterDetail): ResolvedOpti
         damageType: type,
         healing: false,
         damageAt: (slotLevel) => {
-          if (slotLevel !== null && (spell.level === 0 || slotLevel < spell.level)) {
+          if (slotLevel !== null && (spell.level === 0 || slotLevel < spell.level || slotLevel > topSlot)) {
             throw new HttpError(400, 'Nivel de espacio de conjuro no válido');
           }
           const formula = spellDamageAt(spell, spell.level === 0 ? null : (slotLevel ?? spell.level), character.sheet.level);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { spellAccess } from '@vtt4all/shared';
 import { Compendium } from './compendium.js';
 
 const compendium = new Compendium();
@@ -14,6 +15,16 @@ describe('Compendio SRD 5.2', () => {
     expect(compendium.searchSpells({ q: 'fireb' })[0]?.key).toBe('fireball');
     expect(compendium.searchSpells({ level: 0, classId: 'wizard' }).every((s) => s.level === 0 && s.classes.includes('wizard'))).toBe(true);
     expect(compendium.spell('fireball')?.damage).toBe('8d6');
+  });
+
+  it('filtra los conjuros a los que tiene acceso un personaje', () => {
+    const access = spellAccess({ classId: 'wizard', backgroundId: 'acolyte', level: 3 });
+    const spells = compendium.searchSpells({ access });
+    expect(spells.length).toBeGreaterThan(0);
+    expect(spells.every((s) => s.level <= 2 && (s.classes.includes('wizard') || (s.classes.includes('cleric') && s.level <= 1)))).toBe(true);
+    expect(spells.some((s) => s.key === 'fireball')).toBe(false);
+    expect(spells.some((s) => s.key === 'guiding-bolt')).toBe(true);
+    expect(compendium.searchSpells({ q: 'fireb', access: spellAccess({ classId: 'wizard', backgroundId: 'sage', level: 5 }) })[0]?.key).toBe('fireball');
   });
 
   it('las búsquedas ponen primero lo que empieza con el texto', () => {

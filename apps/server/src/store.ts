@@ -310,10 +310,11 @@ export class Store {
   createCharacter(ownerId: string, data: CharacterInput): CharacterDetail {
     const id = newId();
     this.run(
-      'INSERT INTO characters (id, owner_id, name, level, data) VALUES (?, ?, ?, 1, ?)',
+      'INSERT INTO characters (id, owner_id, name, level, data) VALUES (?, ?, ?, ?, ?)',
       id,
       ownerId,
       data.name,
+      data.level ?? 1,
       JSON.stringify(data),
     );
     return this.findCharacter(id)!;
@@ -321,8 +322,9 @@ export class Store {
 
   updateCharacter(id: string, data: CharacterInput): CharacterDetail {
     this.run(
-      "UPDATE characters SET name = ?, data = ?, updated_at = datetime('now') WHERE id = ?",
+      "UPDATE characters SET name = ?, level = ?, data = ?, updated_at = datetime('now') WHERE id = ?",
       data.name,
+      data.level ?? 1,
       JSON.stringify(data),
       id,
     );
