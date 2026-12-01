@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { BACKGROUNDS, CLASSES, SPECIES, type CharacterDetail } from '@vtt4all/shared';
+import { BACKGROUNDS, CLASSES, SPECIES, SUBCLASSES, type CharacterDetail } from '@vtt4all/shared';
 import { useUser } from '../auth/AuthContext';
 import { CharacterSheet } from '../components/CharacterSheet';
 import { ErrorText, Layout } from '../components/Layout';
@@ -52,7 +52,8 @@ export function CharacterPage() {
         <div>
           <h2>{character.name}</h2>
           <p className="muted">
-            {loc(SPECIES[data.speciesId].name)} · {loc(CLASSES[data.classId].name)} {sheet.level} ·{' '}
+            {loc(SPECIES[data.speciesId].name)} · {loc(CLASSES[data.classId].name)} {sheet.level}
+            {data.subclassId && ` (${loc(SUBCLASSES[data.subclassId].name)})`} ·{' '}
             {loc(BACKGROUNDS[data.backgroundId].name)}
           </p>
         </div>

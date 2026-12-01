@@ -9,10 +9,13 @@ import {
   SKILL_IDS,
   SPELL_SCHOOLS,
   SPELL_SCHOOL_IDS,
+  SUBCLASSES,
+  SUBCLASS_LEVEL,
   accessibleSpellLevels,
   computeSheet,
   formatModifier,
   spellAccess,
+  subclassesOf,
   weaponAttack,
   type CharacterDetail,
   type CharacterExtras,
@@ -24,6 +27,7 @@ import {
   type InventoryItem,
   type SpellEntry,
   type SpellSchool,
+  type SubclassId,
 } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
 import { newId } from '../lib/id';
@@ -132,6 +136,15 @@ export function CharacterSheet({ character, canEdit, canEditHp, showAllSpells = 
     }
   }
 
+  async function setSubclass(subclassId: SubclassId | null) {
+    setError(null);
+    try {
+      onChange(await api<CharacterDetail>(`/api/characters/${character.id}/subclass`, { method: 'PATCH', body: { subclassId } }));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
   return (
     <div className="sheet">
       <div className="tabs" role="tablist">
@@ -143,7 +156,14 @@ export function CharacterSheet({ character, canEdit, canEditHp, showAllSpells = 
       </div>
       {error && <p className="error">{error}</p>}
 
-      {tab === 'sheet' && <SheetTab character={character} canEdit={canEdit} canEditHp={canEditHp} onHp={setHp} onLevel={setLevel} />}
+      {tab === 'sheet' && <SheetTab
+          character={character}
+          canEdit={canEdit}
+          canEditHp={canEditHp}
+          onHp={setHp}
+          onLevel={setLevel}
+          onSubclass={setSubclass}
+        />}
       {tab === 'inventory' && (
         <InventoryTab
           character={character}
@@ -167,12 +187,14 @@ function SheetTab({
   canEditHp,
   onHp,
   onLevel,
+  onSubclass,
 }: {
   character: CharacterDetail;
   canEdit: boolean;
   canEditHp: boolean;
   onHp: (hp: number) => Promise<void>;
   onLevel: (level: number) => Promise<void>;
+  onSubclass: (subclassId: SubclassId | null) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const loc = useLoc();
@@ -242,6 +264,26 @@ function SheetTab({
           <strong>{sheet.passivePerception}</strong>
         </div>
       </div>
+
+      {sheet.level >= SUBCLASS_LEVEL ? (
+        <label className="field">
+          <span>{t('sheet.subclass')}</span>
+          {canEdit ? (
+            <select value={data.subclassId ?? ''} onChange={(e) => void onSubclass((e.target.value || null) as SubclassId | null)}>
+              <option value="">{t('sheet.chooseSubclass')}</option>
+              {subclassesOf(data.classId).map((id) => (
+                <option key={id} value={id}>
+                  {loc(SUBCLASSES[id].name)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <strong>{data.subclassId ? loc(SUBCLASSES[data.subclassId].name) : '—'}</strong>
+          )}
+        </label>
+      ) : (
+        canEdit && <p className="muted">{t('sheet.subclassAt', { level: SUBCLASS_LEVEL })}</p>
+      )}
 
       <div className="sheet__body">
         <section>

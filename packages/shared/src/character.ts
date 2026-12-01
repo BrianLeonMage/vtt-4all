@@ -13,6 +13,9 @@ import {
   SPECIES_IDS,
   SPELL_SCHOOL_IDS,
   STANDARD_ARRAY,
+  SUBCLASSES,
+  SUBCLASS_IDS,
+  SUBCLASS_LEVEL,
   isWeaponProficient,
   type BackgroundId,
   type ClassData,
@@ -20,6 +23,7 @@ import {
   type ClassId,
   type SkillId,
   type SpeciesId,
+  type SubclassId,
 } from './srd.js';
 import { ABILITIES, abilityModifier, proficiencyBonus, type AbilityKey } from './types.js';
 
@@ -132,6 +136,8 @@ export const characterInputSchema = z
     notes: z.string().max(4000).default(''),
     /** Nivel del personaje (1 a 20). */
     level: z.number().int().min(1).max(MAX_LEVEL).default(1),
+    /** Subclase, elegida desde el nivel 3. */
+    subclassId: z.enum(SUBCLASS_IDS as [SubclassId, ...SubclassId[]]).nullable().default(null),
     /** PV actuales; si falta, se usa el máximo. */
     currentHp: z.number().int().min(0).optional(),
     inventory: z.array(inventoryItemSchema).max(200).default([]),
@@ -142,7 +148,19 @@ export const characterInputSchema = z
     for (const issue of characterRuleIssues(input)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
     }
+    const subclassIssue = subclassIssueFor(input.classId, input.level, input.subclassId);
+    if (subclassIssue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['subclassId'], message: subclassIssue });
   });
+
+/** Problema con la subclase elegida, o `null` si es válida (o no hay ninguna). */
+export function subclassIssueFor(classId: ClassId, level: number, subclassId: SubclassId | null | undefined): string | null {
+  if (!subclassId) return null;
+  if (SUBCLASSES[subclassId].classId !== classId) return 'La subclase no es de tu clase';
+  if (level < SUBCLASS_LEVEL) return `La subclase se elige a partir del nivel ${SUBCLASS_LEVEL}`;
+  return null;
+}
+
+export const subclassUpdateSchema = z.object({ subclassId: z.enum(SUBCLASS_IDS as [SubclassId, ...SubclassId[]]).nullable() });
 
 export type CharacterInput = z.infer<typeof characterInputSchema>;
 
@@ -153,7 +171,7 @@ export interface RuleIssue {
 
 /** Reglas de creación de nivel 1. Se usan en el servidor (validación) y en el cuestionario (avisos). */
 export function characterRuleIssues(
-  input: Omit<CharacterInput, 'notes' | 'level' | 'currentHp' | 'inventory' | 'currency' | 'spells'>,
+  input: Omit<CharacterInput, 'notes' | 'level' | 'subclassId' | 'currentHp' | 'inventory' | 'currency' | 'spells'>,
 ): RuleIssue[] {
   const issues: RuleIssue[] = [];
   const species = SPECIES[input.speciesId];
@@ -275,11 +293,12 @@ export function weaponAttack(
 
 /** Completa los campos que agregaron versiones más nuevas, para personajes guardados antes. */
 export function withDefaults(
-  data: Omit<CharacterInput, 'level' | 'inventory' | 'currency' | 'spells'> & Partial<CharacterInput>,
+  data: Omit<CharacterInput, 'level' | 'subclassId' | 'inventory' | 'currency' | 'spells'> & Partial<CharacterInput>,
 ): CharacterInput {
   return {
     ...data,
     level: data.level ?? 1,
+    subclassId: data.subclassId ?? null,
     inventory: data.inventory ?? [],
     currency: { ...EMPTY_CURRENCY, ...data.currency },
     spells: data.spells ?? [],

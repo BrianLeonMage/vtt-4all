@@ -412,3 +412,37 @@ export function accessibleSpellLevels(lists: SpellList[]): number[] {
   }
   return [...levels].sort((a, b) => a - b);
 }
+
+// ---------- Subclases ----------
+
+/** Nivel en el que todas las clases eligen subclase (reglas 2024). */
+export const SUBCLASS_LEVEL = 3;
+
+export interface SubclassData {
+  classId: ClassId;
+  name: Localized;
+}
+
+/** Subclases del SRD 5.2 (una por clase). Se pueden agregar más con una clave nueva. */
+export const SUBCLASSES = {
+  berserker: { classId: 'barbarian', name: { es: 'Senda del Berserker', en: 'Path of the Berserker' } },
+  lore: { classId: 'bard', name: { es: 'Colegio del Conocimiento', en: 'College of Lore' } },
+  life: { classId: 'cleric', name: { es: 'Dominio de la Vida', en: 'Life Domain' } },
+  land: { classId: 'druid', name: { es: 'Círculo de la Tierra', en: 'Circle of the Land' } },
+  champion: { classId: 'fighter', name: { es: 'Campeón', en: 'Champion' } },
+  openHand: { classId: 'monk', name: { es: 'Guerrero de la Mano Abierta', en: 'Warrior of the Open Hand' } },
+  devotion: { classId: 'paladin', name: { es: 'Juramento de Devoción', en: 'Oath of Devotion' } },
+  hunter: { classId: 'ranger', name: { es: 'Cazador', en: 'Hunter' } },
+  thief: { classId: 'rogue', name: { es: 'Ladrón', en: 'Thief' } },
+  draconic: { classId: 'sorcerer', name: { es: 'Hechicería Dracónica', en: 'Draconic Sorcery' } },
+  fiend: { classId: 'warlock', name: { es: 'Patrón Infernal', en: 'Fiend Patron' } },
+  evoker: { classId: 'wizard', name: { es: 'Evocador', en: 'Evoker' } },
+} as const satisfies Record<string, SubclassData>;
+
+export type SubclassId = keyof typeof SUBCLASSES;
+export const SUBCLASS_IDS = Object.keys(SUBCLASSES) as SubclassId[];
+
+/** Subclases que puede elegir una clase. */
+export function subclassesOf(classId: ClassId): SubclassId[] {
+  return SUBCLASS_IDS.filter((id) => SUBCLASSES[id].classId === classId);
+}

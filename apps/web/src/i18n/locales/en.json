@@ -188,7 +188,10 @@
     "levelUp": "Level up",
     "levelDown": "Level down",
     "spellsForLevel": "At level {{level}} you can learn: {{levels}}.",
-    "noSpellAccess": "The compendium has no spells for your character at this level."
+    "noSpellAccess": "The compendium has no spells for your character at this level.",
+    "subclass": "Subclass",
+    "chooseSubclass": "Choose your subclass",
+    "subclassAt": "You choose a subclass at level {{level}}."
   },
   "wizard": {
     "title": "New character",

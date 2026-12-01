@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CLASSES, SPECIES, type CharacterDetail } from '@vtt4all/shared';
+import { CLASSES, SPECIES, SUBCLASSES, type CharacterDetail } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
 import { useLoc } from '../lib/loc';
 import { CharacterSheet } from './CharacterSheet';
@@ -44,6 +44,7 @@ export function SheetModal({ characterId, userId, isGm, onClose }: Props) {
             {character && (
               <p className="muted">
                 {loc(SPECIES[character.data.speciesId].name)} · {loc(CLASSES[character.data.classId].name)} {character.sheet.level}
+                {character.data.subclassId && ` (${loc(SUBCLASSES[character.data.subclassId].name)})`}
               </p>
             )}
           </div>

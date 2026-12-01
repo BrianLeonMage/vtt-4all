@@ -1,7 +1,17 @@
 import type { FastifyInstance } from 'fastify';
-import { LIMITS, characterExtrasSchema, characterInputSchema, computeSheet, hpUpdateSchema, levelUpdateSchema } from '@vtt4all/shared';
+import {
+  LIMITS,
+  SUBCLASS_LEVEL,
+  characterExtrasSchema,
+  characterInputSchema,
+  computeSheet,
+  hpUpdateSchema,
+  levelUpdateSchema,
+  subclassIssueFor,
+  subclassUpdateSchema,
+} from '@vtt4all/shared';
 import { requireUser, type AppContext } from '../context.js';
-import { conflict, forbidden, notFound, parse } from '../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.js';
 import { broadcastCharacterTokens } from '../tokens.js';
 import { withItemStats } from '../equipment.js';
 
@@ -39,10 +49,12 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
     if (!isOwner) throw forbidden();
     const input = parse(characterInputSchema, request.body);
-    // El cuestionario no edita nivel, inventario, conjuros ni PV actuales: se conservan.
+    // El cuestionario no edita nivel, subclase, inventario, conjuros ni PV actuales: se conservan.
+    // Si cambió la clase, la subclase anterior ya no sirve.
     const updated = store.updateCharacter(character.id, {
       ...input,
       level: character.data.level,
+      subclassId: input.classId === character.data.classId ? character.data.subclassId : null,
       currentHp: character.data.currentHp,
       inventory: character.data.inventory,
       currency: character.data.currency,
@@ -71,9 +83,22 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     const before = character.sheet;
     const maxHp = computeSheet({ ...character.data, level }).maxHp;
     const currentHp = Math.max(0, Math.min(before.currentHp + Math.max(0, maxHp - before.maxHp), maxHp));
-    const updated = store.updateCharacter(character.id, { ...character.data, level, currentHp });
+    // Por debajo del nivel 3 no hay subclase.
+    const subclassId = level >= SUBCLASS_LEVEL ? character.data.subclassId : null;
+    const updated = store.updateCharacter(character.id, { ...character.data, level, subclassId, currentHp });
     broadcastCharacterTokens(ctx, character.id);
     return updated;
+  });
+
+  /** Elegir o quitar la subclase: lo hace el dueño, desde el nivel 3. */
+  app.patch<IdParams>('/api/characters/:id/subclass', async (request) => {
+    const user = requireUser(request);
+    const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
+    if (!isOwner) throw forbidden();
+    const { subclassId } = parse(subclassUpdateSchema, request.body);
+    const issue = subclassIssueFor(character.data.classId, character.data.level, subclassId);
+    if (issue) throw badRequest(issue);
+    return store.updateCharacter(character.id, { ...character.data, subclassId });
   });
 
   /** Inventario, monedas y conjuros: los edita el dueño durante la partida. */

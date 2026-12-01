@@ -188,7 +188,10 @@
     "levelUp": "Subir de nivel",
     "levelDown": "Bajar de nivel",
     "spellsForLevel": "A nivel {{level}} puedes aprender: {{levels}}.",
-    "noSpellAccess": "El compendio no tiene conjuros para tu personaje a este nivel."
+    "noSpellAccess": "El compendio no tiene conjuros para tu personaje a este nivel.",
+    "subclass": "Subclase",
+    "chooseSubclass": "Elige tu subclase",
+    "subclassAt": "Eliges subclase al llegar a nivel {{level}}."
   },
   "wizard": {
     "title": "Nuevo personaje",
