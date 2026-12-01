@@ -37,7 +37,7 @@ Fuera del MVP: editor de escenas completo, dados 3D, rasgos de clase y de subcla
 ## Después del MVP
 
 - **0.1** — Hoja completa (diseño propio), dados 3D, importar JSON de Forge VTT / Foundry.
-- **0.2** — Editor de escenas y homebrew del GM (objetos y conjuros).
+- **0.2** — Editor de escenas y libros de reglas: elegir las reglas al crear la partida e importar libros propios (conjuros, subclases, objetos o un libro completo). Formato en [formato-libros.md](formato-libros.md).
 - **0.3** — Iniciativa, PV, condiciones y monstruos de Open5e.
 - **0.4** — Rasgos de clase y de subclase por nivel, niebla de guerra, IA local con Ollama.
 - **1.0** — Instalable en Linux y Termux, pulido, listo para desplegar en la nube.

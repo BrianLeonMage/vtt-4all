@@ -1,0 +1,88 @@
+{
+  "format": 1,
+  "book": {
+    "id": "faros-y-tormentas",
+    "name": "Faros y tormentas",
+    "version": "0.1.0",
+    "system": "dnd5e-2024",
+    "kind": "supplement",
+    "requires": ["srd-2024"],
+    "language": "es",
+    "description": "Ejemplo de suplemento casero: una subclase de clérigo, un trasfondo, un conjuro y un objeto.",
+    "authors": ["Vtt-4all"],
+    "license": "CC-BY-4.0"
+  },
+  "content": {
+    "subclasses": [
+      {
+        "key": "dominio-del-faro",
+        "name": "Dominio del Faro",
+        "desc": "Clérigos que guían a los perdidos a través de la niebla y la tormenta.",
+        "class": "srd-2024:cleric",
+        "features": [
+          { "level": 3, "name": "Luz que guía", "desc": "Como acción adicional, una criatura que puedas ver a 30 pies de ti tiene Ventaja en su próxima tirada de ataque antes del final de tu siguiente turno. Puedes usarlo un número de veces igual a tu modificador de Sabiduría por descanso largo." },
+          { "level": 6, "name": "Haz que atraviesa", "desc": "Tus conjuros que hacen daño Radiante ignoran la Resistencia a ese daño." }
+        ],
+        "alwaysPrepared": [
+          { "level": 3, "spells": ["srd-2024:light", "srd-2024:guiding-bolt", "rayo-del-faro"] },
+          { "level": 5, "spells": ["srd-2024:daylight"] }
+        ]
+      }
+    ],
+    "backgrounds": [
+      {
+        "key": "farero",
+        "name": "Farero",
+        "desc": "Cuidaste un faro en una costa peligrosa.",
+        "abilities": ["con", "wis", "cha"],
+        "skills": ["perception", "survival"],
+        "tools": "Herramientas de navegante",
+        "equipment": "Lámpara, aceite (2 frascos), cuerda, ropa de viaje, 10 po.",
+        "feat": "srd-2024:magic-initiate",
+        "featOptions": { "spellList": "srd-2024:cleric" }
+      }
+    ],
+    "spells": [
+      {
+        "key": "rayo-del-faro",
+        "name": "Rayo del faro",
+        "level": 1,
+        "school": "evocation",
+        "castingTime": "1 acción",
+        "range": "120 pies",
+        "components": { "v": true, "s": true, "m": false },
+        "duration": "Instantáneo",
+        "classes": ["srd-2024:cleric", "srd-2024:paladin"],
+        "desc": "Un haz de luz giratoria golpea a una criatura. Haz un ataque de conjuro a distancia. Si impactas, recibe 2d8 de daño Radiante.",
+        "higherLevel": "El daño aumenta 1d8 por cada nivel de espacio por encima de 1.",
+        "attack": true,
+        "damage": "2d8",
+        "damageTypes": ["radiant"],
+        "castingOptions": [
+          { "slotLevel": 2, "damage": "3d8", "targets": 1 },
+          { "slotLevel": 3, "damage": "4d8", "targets": 1 }
+        ]
+      }
+    ],
+    "items": [
+      {
+        "key": "linterna-de-tormenta",
+        "name": "Linterna de tormenta",
+        "kind": "magic",
+        "category": "wondrous-item",
+        "cost": 0,
+        "weight": 2,
+        "desc": "Su llama no se apaga con el viento ni con la lluvia y da luz brillante en 30 pies.",
+        "rarity": "uncommon"
+      }
+    ]
+  },
+  "i18n": {
+    "en": {
+      "subclasses": { "dominio-del-faro": { "name": "Lighthouse Domain" } },
+      "spells": { "rayo-del-faro": { "name": "Lighthouse Beam" } },
+      "items": { "linterna-de-tormenta": { "name": "Storm Lantern" } },
+      "backgrounds": { "farero": { "name": "Lighthouse Keeper" } }
+    }
+  }
+}
