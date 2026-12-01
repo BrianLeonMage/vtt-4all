@@ -1,30 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { spellAccess } from '@vtt4all/shared';
-import { Compendium } from './compendium.js';
+import { DEFAULT_RULES, spellAccess } from '@vtt4all/shared';
+import { openDatabase, runMigrations } from './db.js';
+import { Library } from './library.js';
 
-const compendium = new Compendium();
+const db = openDatabase(':memory:');
+runMigrations(db);
+const library = new Library(db);
+const compendium = library.compendium(DEFAULT_RULES);
+const srd = library.rules(DEFAULT_RULES, 'en');
 
 describe('Compendio SRD 5.2', () => {
   it('carga el contenido local', () => {
-    expect(compendium.loaded).toBe(true);
-    expect(compendium.meta?.license).toBe('CC-BY-4.0');
-    expect(compendium.meta?.counts.spells).toBeGreaterThan(300);
+    expect(library.list().find((book) => book.id === 'srd-2024')?.license).toBe('CC-BY-4.0');
+    expect(compendium.counts.spells).toBeGreaterThan(300);
   });
 
   it('busca conjuros por nombre, nivel y clase', () => {
-    expect(compendium.searchSpells({ q: 'fireb' })[0]?.key).toBe('fireball');
-    expect(compendium.searchSpells({ level: 0, classId: 'wizard' }).every((s) => s.level === 0 && s.classes.includes('wizard'))).toBe(true);
+    expect(compendium.searchSpells({ q: 'fireb' })[0]?.key).toBe('srd-2024:fireball');
+    expect(compendium.searchSpells({ level: 0, classId: 'wizard' }).every((s) => s.level === 0 && s.classes.includes('srd-2024:wizard'))).toBe(true);
     expect(compendium.spell('fireball')?.damage).toBe('8d6');
   });
 
   it('filtra los conjuros a los que tiene acceso un personaje', () => {
-    const access = spellAccess({ classId: 'wizard', backgroundId: 'acolyte', level: 3 });
+    const access = spellAccess({ classId: 'srd-2024:wizard', backgroundId: 'srd-2024:acolyte', level: 3 }, srd);
     const spells = compendium.searchSpells({ access });
     expect(spells.length).toBeGreaterThan(0);
-    expect(spells.every((s) => s.level <= 2 && (s.classes.includes('wizard') || (s.classes.includes('cleric') && s.level <= 1)))).toBe(true);
-    expect(spells.some((s) => s.key === 'fireball')).toBe(false);
-    expect(spells.some((s) => s.key === 'guiding-bolt')).toBe(true);
-    expect(compendium.searchSpells({ q: 'fireb', access: spellAccess({ classId: 'wizard', backgroundId: 'sage', level: 5 }) })[0]?.key).toBe('fireball');
+    expect(spells.every((s) => s.level <= 2 && (s.classes.includes('srd-2024:wizard') || (s.classes.includes('srd-2024:cleric') && s.level <= 1)))).toBe(true);
+    expect(spells.some((s) => s.key === 'srd-2024:fireball')).toBe(false);
+    expect(spells.some((s) => s.key === 'srd-2024:guiding-bolt')).toBe(true);
+    expect(compendium.searchSpells({ q: 'fireb', access: spellAccess({ classId: 'srd-2024:wizard', backgroundId: 'srd-2024:sage', level: 5 }, srd) })[0]?.key).toBe('srd-2024:fireball');
   });
 
   it('las búsquedas ponen primero lo que empieza con el texto', () => {
@@ -45,10 +49,10 @@ describe('Compendio SRD 5.2', () => {
 
   it('da la versión en español y busca también por el nombre en inglés', () => {
     expect(compendium.spell('fireball', 'es')?.name).toBe('Bola de fuego');
-    expect(compendium.searchSpells({ q: 'bola de fu' }, 'es')[0]?.key).toBe('fireball');
+    expect(compendium.searchSpells({ q: 'bola de fu' }, 'es')[0]?.key).toBe('srd-2024:fireball');
     expect(compendium.searchSpells({ q: 'fireball' }, 'es')[0]?.name).toBe('Bola de fuego');
     expect(compendium.creature('goblin-boss', 'es')?.name).toBe('Jefe goblin');
-    expect(compendium.conditions('es').find((c) => c.key === 'prone')?.name).toBe('Derribado');
+    expect(compendium.conditions('es').find((c) => c.key === 'srd-2024:prone')?.name).toBe('Derribado');
     // La versión en inglés no cambia.
     expect(compendium.spell('fireball', 'en')?.name).toBe('Fireball');
   });
@@ -59,9 +63,9 @@ describe('Compendio SRD 5.2', () => {
     expect(compendium.item('longsword', 'es')?.weapon?.damage).toBe('1d8');
   });
 
-  it('no falla si falta la carpeta', () => {
-    const empty = new Compendium('/no/existe');
-    expect(empty.loaded).toBe(false);
-    expect(empty.searchSpells({ q: 'x' })).toEqual([]);
+  it('no falla si falta la carpeta de libros', () => {
+    const empty = new Library(db, '/no/existe');
+    expect(empty.list()).toEqual([]);
+    expect(() => empty.compendium(DEFAULT_RULES)).toThrow();
   });
 });

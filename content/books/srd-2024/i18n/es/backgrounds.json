@@ -1,0 +1,6 @@
+{
+"acolyte": {"name":"Acólito","tools":"Útiles de calígrafo"},
+"criminal": {"name":"Criminal","tools":"Herramientas de ladrón"},
+"sage": {"name":"Sabio","tools":"Útiles de calígrafo"},
+"soldier": {"name":"Soldado","tools":"Juego (elige uno)"}
+}

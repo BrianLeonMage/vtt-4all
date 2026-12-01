@@ -15,12 +15,12 @@ import { registerCharacterRoutes } from './routes/characters.js';
 import { registerGameRoutes } from './routes/games.js';
 import { registerSceneRoutes } from './routes/scenes.js';
 import type { Store } from './store.js';
-import type { Compendium } from './compendium.js';
 import { registerCompendiumRoutes } from './routes/compendium.js';
+import { registerBookRoutes } from './routes/books.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
 
-export async function buildApp(store: Store, config: typeof appConfig, compendium: Compendium) {
+export async function buildApp(store: Store, config: typeof appConfig) {
   const app = Fastify({
     logger: { level: config.isProduction ? 'info' : 'debug' },
     // Detrás de un túnel (Cloudflare, Tailscale) la IP real llega en X-Forwarded-For.
@@ -33,7 +33,7 @@ export async function buildApp(store: Store, config: typeof appConfig, compendiu
   const io: IoServer = new SocketServer(app.server, {
     cors: { origin: config.isProduction ? false : true, credentials: true },
   });
-  const ctx: AppContext = { store, config, io, compendium };
+  const ctx: AppContext = { store, config, io, library: store.library };
 
   app.setErrorHandler((error: FastifyError | HttpError, request, reply) => {
     if (error instanceof HttpError) {
@@ -55,6 +55,7 @@ export async function buildApp(store: Store, config: typeof appConfig, compendiu
   registerGameRoutes(app, ctx);
   registerSceneRoutes(app, ctx);
   registerCompendiumRoutes(app, ctx);
+  registerBookRoutes(app, ctx);
   setupRealtime(ctx, app.log);
 
   // Imágenes subidas (fondos de escena). Los nombres son UUID imposibles de adivinar.

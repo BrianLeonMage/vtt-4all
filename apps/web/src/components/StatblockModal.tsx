@@ -9,7 +9,7 @@ import { RichText } from './RichText';
 const ACTION_GROUPS = ['ACTION', 'BONUS_ACTION', 'REACTION', 'LEGENDARY_ACTION'] as const;
 
 /** Estadísticas de una criatura del compendio (solo para el GM). */
-export function StatblockModal({ creatureKey, onClose }: { creatureKey: string; onClose: () => void }) {
+export function StatblockModal({ gameId, creatureKey, onClose }: { gameId: string; creatureKey: string; onClose: () => void }) {
   const { t } = useTranslation();
   const loc = useLoc();
   const [creature, setCreature] = useState<CompendiumCreature | null>(null);
@@ -18,10 +18,10 @@ export function StatblockModal({ creatureKey, onClose }: { creatureKey: string; 
   const labels = useCompendiumLabels();
 
   useEffect(() => {
-    api<CompendiumCreature>(`/api/compendium/creatures/${creatureKey}?lang=${lang}`)
+    api<CompendiumCreature>(`/api/compendium/creatures/${encodeURIComponent(creatureKey)}?lang=${lang}&game=${gameId}`)
       .then(setCreature)
       .catch((err: unknown) => setError(errorMessage(err)));
-  }, [creatureKey, lang]);
+  }, [gameId, creatureKey, lang]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

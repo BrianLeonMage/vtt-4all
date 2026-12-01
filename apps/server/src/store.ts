@@ -1,7 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  DEFAULT_RULES,
   computeSheet,
   hpState,
+  type Rules,
+  type RulesSelection,
   withDefaults,
   type CharacterDetail,
   type CharacterInput,
@@ -20,6 +23,7 @@ import {
   type UserRole,
 } from '@vtt4all/shared';
 import { newId, newInviteCode, newSessionToken } from './lib/ids.js';
+import { Library } from './library.js';
 
 /**
  * Acceso a la base de datos. Todas las consultas SQL del servidor viven aquí,
@@ -55,6 +59,7 @@ interface GameRow {
   name: string;
   invite_code: string;
   active_scene: string | null;
+  rules: string | null;
 }
 
 interface SceneRow {
@@ -109,6 +114,7 @@ export interface StoredGame {
   name: string;
   inviteCode: string;
   activeSceneId: string | null;
+  rules: RulesSelection;
 }
 
 export interface StoredScene extends SceneSummary {
@@ -132,6 +138,7 @@ const toGame = (row: GameRow): StoredGame => ({
   name: row.name,
   inviteCode: row.invite_code,
   activeSceneId: row.active_scene,
+  rules: row.rules ? (JSON.parse(row.rules) as RulesSelection) : DEFAULT_RULES,
 });
 
 const toScene = (row: SceneRow): StoredScene => ({
@@ -178,7 +185,23 @@ const toMessage = (row: MessageRow): ChatMessage => ({
 });
 
 export class Store {
-  constructor(private readonly db: DatabaseSync) {}
+  readonly library: Library;
+
+  constructor(
+    private readonly db: DatabaseSync,
+    library?: Library,
+  ) {
+    this.library = library ?? new Library(db);
+  }
+
+  /** Reglas para calcular hojas. Si falta un libro, reglas vacías: la hoja se abre con valores de reemplazo. */
+  private rulesFor(selection: RulesSelection): Rules {
+    try {
+      return this.library.rules(selection, 'en');
+    } catch {
+      return { system: selection.system, books: [], classes: {}, subclasses: {}, species: {}, backgrounds: {}, feats: {} };
+    }
+  }
 
   private get<T>(sql: string, ...params: (string | number | null)[]): T | undefined {
     return this.db.prepare(sql).get(...params) as T | undefined;
@@ -277,13 +300,15 @@ export class Store {
   listCharacters(ownerId: string): CharacterSummary[] {
     return this.all<CharacterRow>('SELECT * FROM characters WHERE owner_id = ? ORDER BY updated_at DESC', ownerId).map(
       (row) => {
-        const data = JSON.parse(row.data) as CharacterInput;
+        const data = withDefaults(JSON.parse(row.data) as CharacterInput);
         return {
           id: row.id,
           name: row.name,
           level: row.level,
+          rules: data.rules,
           speciesId: data.speciesId,
           classId: data.classId,
+          subclassId: data.subclassId,
           updatedAt: row.updated_at,
         };
       },
@@ -299,11 +324,13 @@ export class Store {
       ownerId: row.owner_id,
       name: row.name,
       level: row.level,
+      rules: data.rules,
       speciesId: data.speciesId,
       classId: data.classId,
+      subclassId: data.subclassId,
       updatedAt: row.updated_at,
       data,
-      sheet: computeSheet(data),
+      sheet: computeSheet(data, this.rulesFor(data.rules)),
     };
   }
 
@@ -365,7 +392,7 @@ export class Store {
 
   listGames(userId: string): GameSummary[] {
     return this.all<Row>(
-      `SELECT g.id, g.name, m.role, gm.display_name AS gm_name,
+      `SELECT g.id, g.name, g.rules, m.role, gm.display_name AS gm_name,
               (SELECT COUNT(*) FROM game_members x WHERE x.game_id = g.id AND x.role = 'player') AS player_count
        FROM game_members m
        JOIN games g ON g.id = m.game_id
@@ -376,6 +403,7 @@ export class Store {
     ).map((row) => ({
       id: String(row.id),
       name: String(row.name),
+      rules: row.rules ? (JSON.parse(String(row.rules)) as RulesSelection) : DEFAULT_RULES,
       role: row.role as GameRole,
       gmName: String(row.gm_name),
       playerCount: Number(row.player_count),
@@ -400,13 +428,24 @@ export class Store {
     throw new Error('No se pudo generar un código de invitación único');
   }
 
-  createGame(gmId: string, name: string): StoredGame {
+  createGame(gmId: string, name: string, rules: RulesSelection = DEFAULT_RULES): StoredGame {
     const id = newId();
     this.transaction(() => {
-      this.run('INSERT INTO games (id, gm_id, name, invite_code) VALUES (?, ?, ?, ?)', id, gmId, name, this.uniqueInviteCode());
+      this.run(
+        'INSERT INTO games (id, gm_id, name, invite_code, rules) VALUES (?, ?, ?, ?, ?)',
+        id,
+        gmId,
+        name,
+        this.uniqueInviteCode(),
+        JSON.stringify(rules),
+      );
       this.run("INSERT INTO game_members (game_id, user_id, role) VALUES (?, ?, 'gm')", id, gmId);
     });
     return this.findGame(id)!;
+  }
+
+  setGameRules(gameId: string, rules: RulesSelection): void {
+    this.run('UPDATE games SET rules = ? WHERE id = ?', JSON.stringify(rules), gameId);
   }
 
   regenerateInviteCode(gameId: string): string {

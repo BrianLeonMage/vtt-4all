@@ -27,7 +27,7 @@ export interface CompendiumSpell {
   range: string;
   components: { v: boolean; s: boolean; m: boolean; material: string | null };
   duration: string;
-  /** Claves de clase de Vtt-4all, p. ej. "wizard". */
+  /** Referencias a clases, p. ej. "srd-2024:wizard". */
   classes: string[];
   desc: string;
   higherLevel: string | null;

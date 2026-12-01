@@ -1,7 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LIMITS, type CharacterSummary, type GameDetail, type SceneSummary } from '@vtt4all/shared';
+import { LIMITS, type CharacterSummary, type GameDetail, type RulesSelection, type SceneSummary } from '@vtt4all/shared';
 import { api } from '../lib/api';
+import { useBooks } from '../lib/rules';
 
 interface Props {
   game: GameDetail;
@@ -20,6 +21,31 @@ export function GmPanel({ game, viewedScene, onView, onGameChange, onReload, cha
   const [sceneName, setSceneName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { books } = useBooks();
+  const [addBook, setAddBook] = useState('');
+  const bookName = (id: string) => books?.find((book) => book.id === id)?.name ?? id;
+  // Suplementos del mismo sistema que se pueden sumar: no están y sus dependencias sí.
+  const addable =
+    books?.filter(
+      (book) =>
+        book.system === game.rules.system &&
+        book.kind === 'supplement' &&
+        !game.rules.books.includes(book.id) &&
+        book.requires.every((dep) => game.rules.books.includes(dep)),
+    ) ?? [];
+
+  const addRules = (event: FormEvent) => {
+    event.preventDefault();
+    if (!addBook) return;
+    void run(async () => {
+      const { rules } = await api<{ rules: RulesSelection }>(`/api/games/${game.id}/rules`, {
+        method: 'PUT',
+        body: { books: [...game.rules.books, addBook] },
+      });
+      onGameChange({ rules });
+      setAddBook('');
+    });
+  };
 
   async function run(action: () => Promise<void>) {
     setError(null);
@@ -105,6 +131,27 @@ export function GmPanel({ game, viewedScene, onView, onGameChange, onReload, cha
           ))}
         </select>
         <small className="muted">{t('gm.alsoPlayHint')}</small>
+      </section>
+
+      <section className="stack">
+        <h4>{t('gm.rules')}</h4>
+        <p>{game.rules.books.map(bookName).join(', ')}</p>
+        {addable.length > 0 && (
+          <form className="row" onSubmit={addRules}>
+            <select value={addBook} onChange={(e) => setAddBook(e.target.value)} aria-label={t('gm.addBook')}>
+              <option value="">{t('gm.addBook')}</option>
+              {addable.map((book) => (
+                <option key={book.id} value={book.id}>
+                  {book.name}
+                </option>
+              ))}
+            </select>
+            <button type="submit" disabled={busy || !addBook}>
+              {t('sheet.add')}
+            </button>
+          </form>
+        )}
+        <small className="muted">{t('gm.rulesHint')}</small>
       </section>
 
       <section className="stack">

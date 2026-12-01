@@ -3,14 +3,11 @@ import { useTranslation } from 'react-i18next';
 import {
   ABILITIES,
   ABILITY_NAMES,
-  BACKGROUNDS,
   MAX_LEVEL,
   SKILLS,
   SKILL_IDS,
   SPELL_SCHOOLS,
   SPELL_SCHOOL_IDS,
-  SUBCLASSES,
-  SUBCLASS_LEVEL,
   accessibleSpellLevels,
   computeSheet,
   formatModifier,
@@ -27,13 +24,14 @@ import {
   type InventoryItem,
   type SpellEntry,
   type SpellSchool,
-  type SubclassId,
+  type Rules,
 } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
 import { newId } from '../lib/id';
 import { useCompendiumLabels, useCompendiumLang } from '../lib/compendium';
 import { useLoc } from '../lib/loc';
 import { CompendiumSearch } from './CompendiumSearch';
+import { nameOf, useRules } from '../lib/rules';
 import { RichText } from './RichText';
 
 type Tab = 'sheet' | 'inventory' | 'spells';
@@ -100,11 +98,12 @@ export function CharacterSheet({ character, canEdit, canEditHp, showAllSpells = 
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>('sheet');
   const [error, setError] = useState<string | null>(null);
+  const { rules } = useRules(character.data.rules);
 
   /** Aplica el cambio al instante y lo confirma con el servidor. */
   async function saveExtras(extras: CharacterExtras) {
     const data = { ...character.data, ...extras };
-    onChange({ ...character, data, sheet: computeSheet(data) });
+    onChange({ ...character, data, sheet: rules ? computeSheet(data, rules) : character.sheet });
     setError(null);
     try {
       onChange(await api<CharacterDetail>(`/api/characters/${character.id}/extras`, { method: 'PATCH', body: extras }));
@@ -136,7 +135,7 @@ export function CharacterSheet({ character, canEdit, canEditHp, showAllSpells = 
     }
   }
 
-  async function setSubclass(subclassId: SubclassId | null) {
+  async function setSubclass(subclassId: string | null) {
     setError(null);
     try {
       onChange(await api<CharacterDetail>(`/api/characters/${character.id}/subclass`, { method: 'PATCH', body: { subclassId } }));
@@ -158,6 +157,7 @@ export function CharacterSheet({ character, canEdit, canEditHp, showAllSpells = 
 
       {tab === 'sheet' && <SheetTab
           character={character}
+          rules={rules}
           canEdit={canEdit}
           canEditHp={canEditHp}
           onHp={setHp}
@@ -173,7 +173,13 @@ export function CharacterSheet({ character, canEdit, canEditHp, showAllSpells = 
         />
       )}
       {tab === 'spells' && (
-        <SpellsTab character={character} canEdit={canEdit} restricted={!showAllSpells} onSpells={(spells) => void saveExtras({ spells })} />
+        <SpellsTab
+          character={character}
+          rules={rules}
+          canEdit={canEdit}
+          restricted={!showAllSpells}
+          onSpells={(spells) => void saveExtras({ spells })}
+        />
       )}
     </div>
   );
@@ -183,6 +189,7 @@ export function CharacterSheet({ character, canEdit, canEditHp, showAllSpells = 
 
 function SheetTab({
   character,
+  rules,
   canEdit,
   canEditHp,
   onHp,
@@ -190,16 +197,24 @@ function SheetTab({
   onSubclass,
 }: {
   character: CharacterDetail;
+  rules: Rules | null;
   canEdit: boolean;
   canEditHp: boolean;
   onHp: (hp: number) => Promise<void>;
   onLevel: (level: number) => Promise<void>;
-  onSubclass: (subclassId: SubclassId | null) => Promise<void>;
+  onSubclass: (subclassId: string | null) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const loc = useLoc();
   const { sheet, data } = character;
-  const background = BACKGROUNDS[data.backgroundId];
+  const background = rules?.backgrounds[data.backgroundId];
+  const cls = rules?.classes[data.classId];
+  const subclass = data.subclassId ? rules?.subclasses[data.subclassId] : undefined;
+  const subclassLevel = cls?.subclassLevel ?? 3;
+  // Rasgos de clase y subclase alcanzados, en orden de nivel.
+  const features = [...(cls?.features ?? []), ...(subclass?.features ?? [])]
+    .filter((feature) => feature.level <= sheet.level)
+    .sort((a, b) => a.level - b.level);
 
   return (
     <>
@@ -265,24 +280,27 @@ function SheetTab({
         </div>
       </div>
 
-      {sheet.level >= SUBCLASS_LEVEL ? (
+      {sheet.missingContent.length > 0 && <p className="error">{t('sheet.missingContent', { refs: sheet.missingContent.join(', ') })}</p>}
+
+      {sheet.level >= subclassLevel ? (
         <label className="field">
           <span>{t('sheet.subclass')}</span>
           {canEdit ? (
-            <select value={data.subclassId ?? ''} onChange={(e) => void onSubclass((e.target.value || null) as SubclassId | null)}>
+            <select value={data.subclassId ?? ''} onChange={(e) => void onSubclass(e.target.value || null)}>
               <option value="">{t('sheet.chooseSubclass')}</option>
-              {subclassesOf(data.classId).map((id) => (
-                <option key={id} value={id}>
-                  {loc(SUBCLASSES[id].name)}
-                </option>
-              ))}
+              {rules &&
+                subclassesOf(rules, data.classId).map((option) => (
+                  <option key={option.ref} value={option.ref}>
+                    {option.name}
+                  </option>
+                ))}
             </select>
           ) : (
-            <strong>{data.subclassId ? loc(SUBCLASSES[data.subclassId].name) : '—'}</strong>
+            <strong>{data.subclassId ? nameOf(rules?.subclasses, data.subclassId) : '—'}</strong>
           )}
         </label>
       ) : (
-        canEdit && <p className="muted">{t('sheet.subclassAt', { level: SUBCLASS_LEVEL })}</p>
+        canEdit && <p className="muted">{t('sheet.subclassAt', { level: subclassLevel })}</p>
       )}
 
       <div className="sheet__body">
@@ -319,8 +337,16 @@ function SheetTab({
         <section>
           <h3>{t('sheet.features')}</h3>
           <p>
-            <strong>{t('sheet.originFeat')}:</strong> {loc(background.originFeat)}
+            <strong>{t('sheet.originFeat')}:</strong> {background?.feat ? nameOf(rules?.feats, background.feat) : '—'}
           </p>
+          {features.map((feature) => (
+            <details key={`${feature.level}-${feature.name}`}>
+              <summary>
+                <strong>{feature.name}</strong> <small className="muted">{t('sheet.levelShortFeature', { level: feature.level })}</small>
+              </summary>
+              {feature.desc ? <RichText text={feature.desc} /> : null}
+            </details>
+          ))}
           <p>
             <strong>{t('sheet.hitDie')}:</strong> d{sheet.hitDie}
           </p>
@@ -362,7 +388,7 @@ function InventoryTab({
   const [expanded, setExpanded] = useState<string | null>(null);
 
   async function addFromCompendium(summary: CompendiumItemSummary) {
-    const item = await api<CompendiumItem>(`/api/compendium/items/${summary.key}?lang=${lang}`);
+    const item = await api<CompendiumItem>(`/api/compendium/items/${summary.key}?lang=${lang}&character=${character.id}`);
     onItems([
       ...inventory,
       { id: newId(), name: item.name, quantity: 1, weight: item.weight, equipped: false, notes: itemNotes(item, t, labels.rarity), ref: item.key },
@@ -543,7 +569,7 @@ function InventoryTab({
         {canEdit && showCompendium && (
           <CompendiumSearch<CompendiumItemSummary>
             kind="items"
-            params={{ kind: kind || undefined }}
+            params={{ kind: kind || undefined, character: character.id }}
             filters={
               <select value={kind} onChange={(e) => setKind(e.target.value as CompendiumItem['kind'] | '')} aria-label={t('compendium.kind')}>
                 <option value="">{t('compendium.allKinds')}</option>
@@ -572,11 +598,13 @@ function InventoryTab({
 
 function SpellsTab({
   character,
+  rules,
   canEdit,
   restricted,
   onSpells,
 }: {
   character: CharacterDetail;
+  rules: Rules | null;
   canEdit: boolean;
   /** Solo conjuros de la clase (y de Iniciado en la magia) hasta el nivel que puede lanzar. */
   restricted: boolean;
@@ -595,11 +623,11 @@ function SpellsTab({
   const [filterLevel, setFilterLevel] = useState<number | ''>('');
   const [onlyMyClass, setOnlyMyClass] = useState(true);
   const allLevels = Array.from({ length: 10 }, (_, value) => value);
-  const allowedLevels = restricted ? accessibleSpellLevels(spellAccess(character.data)) : allLevels;
+  const allowedLevels = restricted ? (rules ? accessibleSpellLevels(spellAccess(character.data, rules)) : []) : allLevels;
   const canLearn = allowedLevels.length > 0;
 
   async function addFromCompendium(summary: CompendiumSpellSummary) {
-    const spell = await api<CompendiumSpell>(`/api/compendium/spells/${summary.key}?lang=${lang}`);
+    const spell = await api<CompendiumSpell>(`/api/compendium/spells/${summary.key}?lang=${lang}&character=${character.id}`);
     const knownSchool = (SPELL_SCHOOL_IDS as string[]).includes(spell.school) ? (spell.school as SpellSchool) : null;
     onSpells([
       ...spells,
@@ -683,7 +711,7 @@ function SpellsTab({
       ))}
       {spells.length === 0 && <p className="muted">{t('sheet.noSpells')}</p>}
 
-      {canEdit && restricted && (
+      {canEdit && restricted && rules && (
         <p className="muted">
           {canLearn
             ? t('sheet.spellsForLevel', { level: character.sheet.level, levels: allowedLevels.map(levelName).join(', ') })
@@ -702,7 +730,9 @@ function SpellsTab({
           params={{
             level: filterLevel === '' || !allowedLevels.includes(filterLevel) ? undefined : filterLevel,
             class: !restricted && onlyMyClass ? character.data.classId : undefined,
-            character: restricted ? character.id : undefined,
+            // Siempre con los libros del personaje; con `learnable`, solo lo que puede aprender.
+            character: character.id,
+            learnable: restricted ? 'true' : undefined,
           }}
           filters={
             <>

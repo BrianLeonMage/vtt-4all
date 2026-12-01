@@ -39,7 +39,8 @@
     "create": "Crear",
     "gameLimit": "Ya diriges {{max}} partidas, el máximo por cuenta.",
     "gamesOwned_one": "Diriges {{count}} de {{max}} partidas.",
-    "gamesOwned_other": "Diriges {{count}} de {{max}} partidas."
+    "gamesOwned_other": "Diriges {{count}} de {{max}} partidas.",
+    "rulesHint": "Solo pueden unirse personajes creados con estos libros (o con parte de ellos)."
   },
   "game": {
     "youAreGm": "Eres el GM",
@@ -115,7 +116,10 @@
     "confirmKick": "¿Expulsar a {{name}} de la partida?",
     "alsoPlay": "Jugar también con un personaje",
     "onlyGm": "Solo dirigir",
-    "alsoPlayHint": "Tu personaje recibe su token y su hoja como cualquier jugador; sigues teniendo las herramientas de GM."
+    "alsoPlayHint": "Tu personaje recibe su token y su hoja como cualquier jugador; sigues teniendo las herramientas de GM.",
+    "rules": "Reglas de la partida",
+    "addBook": "Agregar un suplemento",
+    "rulesHint": "Se pueden agregar libros, pero no quitarlos."
   },
   "chat": {
     "empty": "Sin mensajes todavía.",
@@ -191,7 +195,9 @@
     "noSpellAccess": "El compendio no tiene conjuros para tu personaje a este nivel.",
     "subclass": "Subclase",
     "chooseSubclass": "Elige tu subclase",
-    "subclassAt": "Eliges subclase al llegar a nivel {{level}}."
+    "subclassAt": "Eliges subclase al llegar a nivel {{level}}.",
+    "levelShortFeature": "nivel {{level}}",
+    "missingContent": "Falta contenido de los libros de este personaje: {{refs}}. Puede que se haya borrado un libro."
   },
   "wizard": {
     "title": "Nuevo personaje",
@@ -206,7 +212,8 @@
       "abilities": "Características",
       "bonus": "Aumento del trasfondo",
       "skills": "Habilidades",
-      "review": "Resumen"
+      "review": "Resumen",
+      "rules": "Reglas"
     },
     "styleQuestion": "Elige lo que más te atrae. Te sugeriremos clases que encajan.",
     "styleHint": "Puedes saltarte este paso.",
@@ -223,7 +230,9 @@
     "size": "Tamaño",
     "sizes": {
       "small": "Pequeño",
-      "medium": "Mediano"
+      "medium": "Mediano",
+      "tiny": "Diminuto",
+      "large": "Grande"
     },
     "class": "Clase",
     "hitDie": "d{{die}}",
@@ -236,7 +245,9 @@
     "bonusExplain": "Tu trasfondo ({{background}}) aumenta tus características: +2 a una y +1 a otra, o +1 a las tres.",
     "chooseSkills": "Elige {{count}} habilidades de {{class}}.",
     "fromBackground": "trasfondo",
-    "notes": "Notas y personalidad"
+    "notes": "Notas y personalidad",
+    "rulesExplain": "Elige bajo qué reglas juega este personaje. No se pueden cambiar después, y solo podrá unirse a partidas que tengan estos libros.",
+    "rulesFixed": "Reglas del personaje (no cambian): {{books}}"
   },
   "compendium": {
     "search": "Buscar…",
@@ -382,5 +393,36 @@
     "max": "PV máximos",
     "saveMax": "Guardar máximo",
     "setMax": "Definir PV"
+  },
+  "books": {
+    "title": "Libros de reglas",
+    "base": "Libro base",
+    "supplements": "Suplementos",
+    "explain": "Los libros traen el contenido de las reglas: clases, subclases, especies, trasfondos, dotes, conjuros, objetos y criaturas. Cada partida y cada personaje usan los libros que se eligieron al crearlos.",
+    "import": "Importar un libro",
+    "importHint": "Un archivo .json en el formato de libros de Vtt-4all. Si ya importaste un libro con el mismo id, se actualiza. Lo podrán usar todos en este servidor.",
+    "chooseFile": "Elegir archivo…",
+    "imported": "Libro importado: {{name}}",
+    "notJson": "El archivo no es un JSON válido.",
+    "confirmDelete": "¿Borrar el libro {{name}}? Solo se puede si ninguna partida ni personaje lo usa.",
+    "requires": "Necesita",
+    "builtIn": "Viene con Vtt-4all",
+    "importedBy": "Importado por {{name}}",
+    "rulesOf": "Reglas: {{books}}",
+    "kinds": {
+      "base": "libro base",
+      "supplement": "suplemento"
+    },
+    "collections": {
+      "classes": "Clases",
+      "subclasses": "Subclases",
+      "species": "Especies",
+      "backgrounds": "Trasfondos",
+      "feats": "Dotes",
+      "spells": "Conjuros",
+      "items": "Objetos",
+      "creatures": "Criaturas",
+      "conditions": "Estados"
+    }
   }
 }

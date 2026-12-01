@@ -1,7 +1,9 @@
-# Formato de libros de reglas (borrador v1)
+# Formato de libros de reglas (v1)
 
-> **Estado:** propuesta para discutir. Nada de esto está conectado todavía: los esquemas viven en
-> `packages/shared/src/book.ts` y hay un ejemplo en [`ejemplos/libro-ejemplo.json`](ejemplos/libro-ejemplo.json).
+> **Estado:** implementado. Los esquemas viven en `packages/shared/src/book.ts`, la resolución de reglas
+> en `packages/shared/src/rules.ts` y la biblioteca del servidor en `apps/server/src/library.ts`.
+> Hay un ejemplo en [`ejemplos/libro-ejemplo.json`](ejemplos/libro-ejemplo.json).
+> Pendiente: importar libros en `.zip` (por ahora solo el archivo `.json` único).
 
 ## Idea
 
@@ -32,8 +34,9 @@ el sistema**. El libro solo rellena valores. Lo que el código no entiende va co
 
 ### Lo que pasa a ser contenido del libro SRD 5.2
 
-Todo lo que hoy está fijo en `packages/shared/src/srd.ts` además de `content/srd-2024/`:
-`CLASSES`, `SPECIES`, `BACKGROUNDS`, `SUBCLASSES` y la lista de Iniciado en la magia por trasfondo.
+Vive en `content/books/srd-2024/` con la estructura de carpetas del `.zip`. Clases, subclases,
+especies y trasfondos (`content/classes.json`, etc.) se mantienen a mano; conjuros, objetos, criaturas,
+dotes y estados los genera `npm run srd:import` desde Open5e, y la traducción `npm run srd:import-es`.
 
 ## Claves y referencias
 
@@ -158,18 +161,26 @@ Los mismos campos que el compendio actual (`CompendiumSpell`, `CompendiumItem`, 
 
 ## Cómo se usa
 
-1. **Libros del servidor.** Los que vienen con Vtt-4all están en `content/books/<id>/` (el SRD 5.2).
-   Los importados se guardan en `data/books/<id>/`, que no se sube a Git, igual que hoy.
-2. **Importar.** Se sube el `.json` o el `.zip`. El servidor valida el formato y las referencias y
-   responde con todos los problemas juntos (clave repetida, referencia a un libro que no está, campo
-   inválido). Si el `id` ya existe con otra versión, ofrece actualizarlo.
-3. **Crear partida.** El GM elige sistema → libro base → suplementos. Las reglas de la partida se
-   guardan en la partida (`system` y `books`, en orden).
-4. **Compendio de la partida.** El compendio, el cuestionario y los ataques usan solo los libros de la
-   partida. Si dos libros traen la misma clave en la misma colección, gana el que va **después** en la
-   lista (así un suplemento puede corregir una entrada).
-5. **Personajes.** Cada personaje guarda el sistema y los libros con los que se creó. Solo puede
-   unirse a partidas del mismo sistema; si usa algo de un libro que la partida no tiene, se avisa al GM.
+1. **Libros del servidor.** Los que vienen con Vtt-4all están en `content/books/<id>/` (el SRD 5.2) y
+   no se pueden borrar ni reemplazar. Los importados se guardan en la base de datos del servidor
+   (tabla `books`, dentro de `data/`, que no se sube a Git).
+2. **Importar** (página *Libros de reglas*, `POST /api/books`). **Cualquier usuario** puede importar un
+   libro y queda disponible para todo el servidor. El servidor valida el formato, las dependencias y las
+   referencias a otros libros, y responde con todos los problemas juntos. Importar un `id` que ya existe
+   lo **actualiza** (solo quien lo importó o un administrador). Hay una sola versión de cada libro: las
+   partidas y personajes usan siempre la última, así que al actualizar conviene no quitar claves.
+3. **Borrar.** Solo quien lo importó o un administrador, y solo si ninguna partida, personaje ni otro
+   libro lo usa.
+4. **Crear partida.** El GM elige libro base y suplementos. La partida guarda `system` y `books`. Después
+   el GM puede **agregar** suplementos (panel del GM), pero **no quitar** libros.
+5. **Compendio de la partida.** El bestiario y las criaturas usan los libros de la partida; la hoja, el
+   cuestionario y los conjuros usan los libros del personaje. Las claves no chocan entre libros porque
+   cada referencia lleva su libro (`srd-2024:fireball`, `mi-libro:fireball`).
+6. **Personajes.** Las reglas se eligen en el primer paso del cuestionario, quedan en la ficha
+   (`rules`) y **no se pueden cambiar**. Un personaje solo puede unirse a una partida del mismo sistema
+   que tenga todos sus libros (con sus dependencias).
+7. **Datos anteriores.** Los personajes y partidas creados antes de los libros usan `srd-2024`, y sus
+   referencias sin libro (`fighter`, `fireball`) se leen como `srd-2024:…`.
 
 ## Fuera de la v1
 
@@ -178,9 +189,8 @@ Los mismos campos que el compendio actual (`CompendiumSpell`, `CompendiumItem`, 
 - **Otros sistemas** (por ejemplo, 5e 2014 u otro juego). El formato ya los separa con `system`, pero cada sistema nuevo es código.
 - Compartir libros entre servidores desde la app.
 
-## Preguntas abiertas
+## Fuera de la v1 (además de lo anterior)
 
-1. **¿Quién importa libros?** ¿Solo el administrador del servidor (el primer usuario), o cualquier GM? Si es cualquier GM, ¿lo ve todo el servidor o solo sus partidas?
-2. **¿Los personajes pertenecen a unas reglas?** Hoy se crean fuera de las partidas. Opciones: elegir las reglas al crear el personaje, o crearlo desde la partida con las reglas de esa partida.
-3. **¿Se pueden cambiar los libros de una partida ya empezada?** Agregar suplementos parece seguro; quitar uno puede dejar personajes con conjuros o subclases que ya no existen.
-4. **Versiones.** Al actualizar un libro, ¿las partidas usan siempre la última versión o se quedan con la que tenían?
+- Importar `.zip` con imágenes.
+- Guardar varias versiones de un libro y que cada partida elija cuál usa.
+- Libros privados (visibles solo para las partidas de quien los importó).

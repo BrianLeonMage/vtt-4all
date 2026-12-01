@@ -6,3 +6,4 @@ export * from './character.js';
 export * from './api.js';
 export * from './compendium.js';
 export * from './book.js';
+export * from './rules.js';

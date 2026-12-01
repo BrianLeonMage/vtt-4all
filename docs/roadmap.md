@@ -31,13 +31,14 @@ También en el MVP:
 - Niveles 1 a 20: el dueño sube o baja el nivel desde la hoja. PV máximos con el promedio del dado de golpe, bono de competencia, trucos que escalan y espacios de conjuro hasta el nivel que puede lanzar.
 - Los jugadores solo ven en el compendio los conjuros de su clase hasta el nivel que pueden lanzar (más los de Iniciado en la magia de su trasfondo); el GM ve todos.
 - Subclases del SRD 5.2 (una por clase): el dueño la elige en la hoja desde el nivel 3; se muestra junto a la clase.
+- Libros de reglas ([formato](formato-libros.md)): el SRD 5.2 es el libro base; cualquier usuario puede importar libros propios (`.json`) con clases, subclases, especies, trasfondos, dotes, conjuros, objetos o criaturas. Cada partida y cada personaje eligen sus libros al crearse; el personaje no cambia de reglas y solo entra a partidas que tengan sus libros.
 
 Fuera del MVP: editor de escenas completo, dados 3D, rasgos de clase y de subclase por nivel, combate, homebrew, e IA.
 
 ## Después del MVP
 
 - **0.1** — Hoja completa (diseño propio), dados 3D, importar JSON de Forge VTT / Foundry.
-- **0.2** — Editor de escenas y libros de reglas: elegir las reglas al crear la partida e importar libros propios (conjuros, subclases, objetos o un libro completo). Formato en [formato-libros.md](formato-libros.md).
+- **0.2** — Editor de escenas e importar libros en `.zip`.
 - **0.3** — Iniciativa, PV, condiciones y monstruos de Open5e.
 - **0.4** — Rasgos de clase y de subclase por nivel, niebla de guerra, IA local con Ollama.
 - **1.0** — Instalable en Linux y Termux, pulido, listo para desplegar en la nube.

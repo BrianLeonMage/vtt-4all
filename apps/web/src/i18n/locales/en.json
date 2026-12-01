@@ -39,7 +39,8 @@
     "create": "Create",
     "gameLimit": "You already run {{max}} games, the limit per account.",
     "gamesOwned_one": "You run {{count}} of {{max}} games.",
-    "gamesOwned_other": "You run {{count}} of {{max}} games."
+    "gamesOwned_other": "You run {{count}} of {{max}} games.",
+    "rulesHint": "Only characters created with these books (or some of them) can join."
   },
   "game": {
     "youAreGm": "You are the GM",
@@ -115,7 +116,10 @@
     "confirmKick": "Remove {{name}} from the game?",
     "alsoPlay": "Also play a character",
     "onlyGm": "Only run the game",
-    "alsoPlayHint": "Your character gets a token and sheet like any player; you keep the GM tools."
+    "alsoPlayHint": "Your character gets a token and sheet like any player; you keep the GM tools.",
+    "rules": "Game rules",
+    "addBook": "Add a supplement",
+    "rulesHint": "Books can be added but not removed."
   },
   "chat": {
     "empty": "No messages yet.",
@@ -191,7 +195,9 @@
     "noSpellAccess": "The compendium has no spells for your character at this level.",
     "subclass": "Subclass",
     "chooseSubclass": "Choose your subclass",
-    "subclassAt": "You choose a subclass at level {{level}}."
+    "subclassAt": "You choose a subclass at level {{level}}.",
+    "levelShortFeature": "level {{level}}",
+    "missingContent": "Content from this character's books is missing: {{refs}}. A book may have been deleted."
   },
   "wizard": {
     "title": "New character",
@@ -206,7 +212,8 @@
       "abilities": "Ability scores",
       "bonus": "Background increase",
       "skills": "Skills",
-      "review": "Summary"
+      "review": "Summary",
+      "rules": "Rules"
     },
     "styleQuestion": "Pick what appeals to you most. We'll suggest classes that fit.",
     "styleHint": "You can skip this step.",
@@ -223,7 +230,9 @@
     "size": "Size",
     "sizes": {
       "small": "Small",
-      "medium": "Medium"
+      "medium": "Medium",
+      "tiny": "Tiny",
+      "large": "Large"
     },
     "class": "Class",
     "hitDie": "d{{die}}",
@@ -236,7 +245,9 @@
     "bonusExplain": "Your background ({{background}}) increases your abilities: +2 to one and +1 to another, or +1 to all three.",
     "chooseSkills": "Choose {{count}} {{class}} skills.",
     "fromBackground": "background",
-    "notes": "Notes and personality"
+    "notes": "Notes and personality",
+    "rulesExplain": "Choose which rules this character plays under. They can't be changed later, and it can only join games that have these books.",
+    "rulesFixed": "Character rules (can't change): {{books}}"
   },
   "compendium": {
     "search": "Search…",
@@ -382,5 +393,36 @@
     "max": "Max HP",
     "saveMax": "Save max",
     "setMax": "Set HP"
+  },
+  "books": {
+    "title": "Rulebooks",
+    "base": "Base book",
+    "supplements": "Supplements",
+    "explain": "Books hold the rules content: classes, subclasses, species, backgrounds, feats, spells, items and creatures. Each game and each character uses the books chosen when it was created.",
+    "import": "Import a book",
+    "importHint": "A .json file in the Vtt-4all book format. If you already imported a book with the same id, it is updated. Everyone on this server can use it.",
+    "chooseFile": "Choose file…",
+    "imported": "Book imported: {{name}}",
+    "notJson": "The file is not valid JSON.",
+    "confirmDelete": "Delete the book {{name}}? Only possible if no game or character uses it.",
+    "requires": "Requires",
+    "builtIn": "Comes with Vtt-4all",
+    "importedBy": "Imported by {{name}}",
+    "rulesOf": "Rules: {{books}}",
+    "kinds": {
+      "base": "base book",
+      "supplement": "supplement"
+    },
+    "collections": {
+      "classes": "Classes",
+      "subclasses": "Subclasses",
+      "species": "Species",
+      "backgrounds": "Backgrounds",
+      "feats": "Feats",
+      "spells": "Spells",
+      "items": "Items",
+      "creatures": "Creatures",
+      "conditions": "Conditions"
+    }
   }
 }

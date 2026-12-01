@@ -5,6 +5,8 @@ import { z } from 'zod';
 import type { RollResult } from './dice.js';
 import type { CharacterInput, ComputedSheet } from './character.js';
 import type { GameRole, Locale, UserRole } from './types.js';
+import type { BookCollection, BookManifest } from './book.js';
+import { DEFAULT_RULES, rulesSelectionSchema, type RulesSelection } from './rules.js';
 
 // ---------- Cuentas ----------
 
@@ -36,8 +38,11 @@ export interface CharacterSummary {
   id: string;
   name: string;
   level: number;
-  speciesId: CharacterInput['speciesId'];
-  classId: CharacterInput['classId'];
+  /** Reglas del personaje: no cambian después de crearlo. */
+  rules: RulesSelection;
+  speciesId: string;
+  classId: string;
+  subclassId: string | null;
   updatedAt: string;
 }
 
@@ -51,7 +56,13 @@ export const hpUpdateSchema = z.object({ currentHp: z.number().int().min(0).max(
 
 // ---------- Partidas ----------
 
-export const createGameSchema = z.object({ name: z.string().trim().min(1).max(60) });
+export const createGameSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  /** Reglas de la partida. Después solo se pueden agregar libros, no quitar. */
+  rules: rulesSelectionSchema.default(DEFAULT_RULES),
+});
+
+export const updateGameRulesSchema = z.object({ books: z.array(z.string().min(1).max(60)).min(1).max(20) });
 
 export const joinGameSchema = z.object({
   code: z
@@ -67,6 +78,7 @@ export const setMemberCharacterSchema = z.object({ characterId: z.string().uuid(
 export interface GameSummary {
   id: string;
   name: string;
+  rules: RulesSelection;
   role: GameRole;
   gmName: string;
   playerCount: number;
@@ -83,6 +95,7 @@ export interface GameMember {
 export interface GameDetail {
   id: string;
   name: string;
+  rules: RulesSelection;
   gmId: string;
   /** Solo lo recibe el GM. */
   inviteCode?: string;
@@ -306,6 +319,8 @@ export interface ServerToClientEvents {
   'scene:activated': (payload: { sceneId: string | null }) => void;
   'scene:updated': (scene: SceneSummary) => void;
   'game:members': (members: GameMember[]) => void;
+  /** El GM agregó libros a la partida. */
+  'game:rules': (rules: RulesSelection) => void;
 }
 
 export type Ack<T> = (response: { ok: true; data: T } | { ok: false; error: string }) => void;
@@ -326,4 +341,23 @@ export interface ClientToServerEvents {
 export interface ApiError {
   error: string;
   details?: unknown;
+}
+
+// ---------- Libros de reglas ----------
+
+/** Libro disponible en el servidor, sin su contenido. */
+export interface BookInfo
+  extends Pick<
+    BookManifest,
+    'id' | 'name' | 'version' | 'system' | 'kind' | 'requires' | 'language' | 'description' | 'authors' | 'license' | 'attribution' | 'url'
+  > {
+  /** Idiomas a los que está traducido, además del suyo. */
+  translations: string[];
+  counts: Record<BookCollection, number>;
+  /** Viene con Vtt-4all: no se puede borrar ni reemplazar. */
+  builtIn: boolean;
+  /** Quién lo importó. */
+  ownerId: string | null;
+  ownerName: string | null;
+  updatedAt: string | null;
 }

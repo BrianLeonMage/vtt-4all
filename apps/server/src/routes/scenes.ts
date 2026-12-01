@@ -11,7 +11,7 @@ import {
   tokenHpSchema,
   type SceneDetail,
 } from '@vtt4all/shared';
-import { requireGm, requireMember, requireUser, rooms, type AppContext } from '../context.js';
+import { gameCompendium, requireGm, requireMember, requireUser, rooms, type AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.js';
 import { newId } from '../lib/ids.js';
 import { readImageInfo } from '../lib/image-size.js';
@@ -69,7 +69,7 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
       .map((token) => {
         // Tokens del bestiario creados antes de que existieran los PV: los toman del compendio.
         if (!token.hp && token.creatureKey) {
-          const hitPoints = ctx.compendium.creature(token.creatureKey)?.hitPoints;
+          const hitPoints = gameCompendium(ctx, scene.gameId).creature(token.creatureKey)?.hitPoints;
           if (hitPoints) return store.setTokenHp(token.id, hitPoints, hitPoints);
         }
         return token;
@@ -159,7 +159,7 @@ export function registerSceneRoutes(app: FastifyInstance, ctx: AppContext): void
     }
 
     const creatureKey = isGm && !characterId ? input.creatureKey ?? null : null;
-    const creature = creatureKey ? ctx.compendium.creature(creatureKey) : undefined;
+    const creature = creatureKey ? gameCompendium(ctx, scene.gameId).creature(creatureKey) : undefined;
     if (creatureKey && !creature) throw badRequest('Criatura no encontrada en el compendio');
 
     const token = store.createToken({

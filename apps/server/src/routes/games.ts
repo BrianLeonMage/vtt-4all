@@ -4,6 +4,9 @@ import {
   LIMITS,
   createGameSchema,
   joinGameSchema,
+  rulesInclude,
+  updateGameRulesSchema,
+  type RulesSelection,
   setMemberCharacterSchema,
   type GameDetail,
 } from '@vtt4all/shared';
@@ -17,10 +20,14 @@ type MemberParams = { Params: { id: string; userId: string } };
 
 export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void {
   const { store, io } = ctx;
-  function assertOwnCharacter(characterId: string | null | undefined, userId: string): void {
+  /** El personaje es del usuario y sus libros están en las reglas de la partida. */
+  function assertOwnCharacter(characterId: string | null | undefined, userId: string, gameRules: RulesSelection): void {
     if (!characterId) return;
     const character = store.findCharacter(characterId);
     if (!character || character.ownerId !== userId) throw badRequest('Ese personaje no es tuyo');
+    if (!rulesInclude(ctx.library.expand(gameRules), ctx.library.expand(character.data.rules))) {
+      throw badRequest('Ese personaje usa reglas que esta partida no tiene');
+    }
   }
 
   function broadcastMembers(gameId: string): void {
@@ -31,11 +38,12 @@ export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   app.post('/api/games', async (request, reply) => {
     const user = requireUser(request);
-    const { name } = parse(createGameSchema, request.body);
+    const { name, rules } = parse(createGameSchema, request.body);
+    ctx.library.expand(rules); // los libros existen, son del mismo sistema y hay un libro base
     if (store.countOwnedGames(user.id) >= LIMITS.gamesOwnedPerUser) {
       throw conflict(`Puedes dirigir hasta ${LIMITS.gamesOwnedPerUser} partidas`);
     }
-    const game = store.createGame(user.id, name);
+    const game = store.createGame(user.id, name, { system: rules.system, books: [...new Set(rules.books)] });
     return reply.code(201).send({ id: game.id, inviteCode: game.inviteCode });
   });
 
@@ -51,7 +59,7 @@ export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void 
       return { id: game.id };
     }
 
-    assertOwnCharacter(characterId, user.id);
+    assertOwnCharacter(characterId, user.id, game.rules);
     store.transaction(() => {
       if (store.countPlayers(game.id) >= LIMITS.playersPerGame) {
         throw conflict(`La partida ya tiene ${LIMITS.playersPerGame} jugadores`);
@@ -69,6 +77,7 @@ export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void 
     return {
       id: game.id,
       name: game.name,
+      rules: game.rules,
       gmId: game.gmId,
       inviteCode: isGm ? game.inviteCode : undefined,
       activeSceneId: game.activeSceneId,
@@ -84,9 +93,9 @@ export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void 
   app.put<GameParams>('/api/games/:id/character', async (request) => {
     const user = requireUser(request);
     // El GM también puede jugar con un personaje propio en su partida.
-    requireMember(store, request.params.id, user.id);
+    const { game } = requireMember(store, request.params.id, user.id);
     const { characterId } = parse(setMemberCharacterSchema, request.body);
-    assertOwnCharacter(characterId, user.id);
+    assertOwnCharacter(characterId, user.id, game.rules);
     const gameId = request.params.id;
     const previous = store.listMembers(gameId).find((member) => member.userId === user.id)?.characterId;
     if (previous && previous !== characterId) {
@@ -110,6 +119,20 @@ export function registerGameRoutes(app: FastifyInstance, ctx: AppContext): void 
       request.query,
     );
     return attackOptions(ctx, { gameId: request.params.id, userId: user.id, isGm, attackerTokenId: query.attacker }, query.lang);
+  });
+
+  /** El GM agrega libros a la partida. No se pueden quitar: dejaría personajes sin su contenido. */
+  app.put<GameParams>('/api/games/:id/rules', async (request) => {
+    const user = requireUser(request);
+    const game = requireGm(store, request.params.id, user.id);
+    const { books } = parse(updateGameRulesSchema, request.body);
+    const missing = game.rules.books.filter((book) => !books.includes(book));
+    if (missing.length > 0) throw badRequest(`No se pueden quitar libros de una partida (${missing.join(', ')})`);
+    const rules = { system: game.rules.system, books: [...new Set(books)] };
+    ctx.library.expand(rules); // valida que existan y sean del mismo sistema
+    store.setGameRules(game.id, rules);
+    io.to(rooms.game(game.id)).emit('game:rules', rules);
+    return { rules };
   });
 
   app.post<GameParams>('/api/games/:id/invite-code', async (request) => {

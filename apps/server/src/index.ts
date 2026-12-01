@@ -2,23 +2,23 @@ import { buildApp } from './app.js';
 import { config, ensureDataDirs } from './config.js';
 import { openDatabase, runMigrations } from './db.js';
 import { Store } from './store.js';
-import { Compendium } from './compendium.js';
 import { withItemStats } from './equipment.js';
+import { compendiumOf } from './context.js';
 
 ensureDataDirs();
 const db = openDatabase(config.databaseFile);
 const applied = runMigrations(db);
 const store = new Store(db);
 
-const compendium = new Compendium();
-const { app, io, version } = await buildApp(store, config, compendium);
-if (compendium.meta) app.log.info({ counts: compendium.meta.counts }, 'Compendio SRD 5.2 cargado');
-else app.log.warn('No se encontró el compendio en content/srd-2024; ejecuta npm run srd:import');
+const { app, io, version } = await buildApp(store, config);
+const books = store.library.list();
+app.log.info({ books: books.map((book) => `${book.id}@${book.version}`) }, 'Libros de reglas cargados');
+if (!books.some((book) => book.id === 'srd-2024')) app.log.warn('No se encontró el SRD en content/books/srd-2024; ejecuta npm run srd:import');
 if (applied.length > 0) app.log.info({ applied }, 'Migraciones aplicadas');
 // Objetos del compendio guardados antes de que existieran sus datos de juego (CA, daño…).
 let enriched = 0;
 for (const { id, data } of store.allCharacters()) {
-  const result = withItemStats(compendium, data);
+  const result = withItemStats(compendiumOf(store, data.rules), data);
   if (result.changed) {
     store.updateCharacter(id, result.data);
     enriched++;

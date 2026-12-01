@@ -1,0 +1,14 @@
+[
+{"key":"berserker","name":"Path of the Berserker","desc":"","class":"barbarian","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"lore","name":"College of Lore","desc":"","class":"bard","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"life","name":"Life Domain","desc":"","class":"cleric","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"land","name":"Circle of the Land","desc":"","class":"druid","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"champion","name":"Champion","desc":"","class":"fighter","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"open-hand","name":"Warrior of the Open Hand","desc":"","class":"monk","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"devotion","name":"Oath of Devotion","desc":"","class":"paladin","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"hunter","name":"Hunter","desc":"","class":"ranger","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"thief","name":"Thief","desc":"","class":"rogue","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"draconic","name":"Draconic Sorcery","desc":"","class":"sorcerer","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"fiend","name":"Fiend Patron","desc":"","class":"warlock","features":[],"alwaysPrepared":[],"spellListAdditions":[]},
+{"key":"evoker","name":"Evoker","desc":"","class":"wizard","features":[],"alwaysPrepared":[],"spellListAdditions":[]}
+]

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CLASSES, SPECIES, SUBCLASSES, type CharacterDetail } from '@vtt4all/shared';
+import type { CharacterDetail } from '@vtt4all/shared';
 import { api, errorMessage } from '../lib/api';
-import { useLoc } from '../lib/loc';
+import { nameOf, useRules } from '../lib/rules';
 import { CharacterSheet } from './CharacterSheet';
 
 interface Props {
@@ -15,9 +15,9 @@ interface Props {
 /** Hoja de personaje en una ventana encima del mapa, dentro de la partida. */
 export function SheetModal({ characterId, userId, isGm, onClose }: Props) {
   const { t } = useTranslation();
-  const loc = useLoc();
   const [character, setCharacter] = useState<CharacterDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { rules } = useRules(character?.data.rules);
 
   useEffect(() => {
     api<CharacterDetail>(`/api/characters/${characterId}`)
@@ -43,8 +43,9 @@ export function SheetModal({ characterId, userId, isGm, onClose }: Props) {
             <h2>{character?.name ?? '…'}</h2>
             {character && (
               <p className="muted">
-                {loc(SPECIES[character.data.speciesId].name)} · {loc(CLASSES[character.data.classId].name)} {character.sheet.level}
-                {character.data.subclassId && ` (${loc(SUBCLASSES[character.data.subclassId].name)})`}
+                {nameOf(rules?.species, character.data.speciesId)} · {nameOf(rules?.classes, character.data.classId)}{' '}
+                {character.sheet.level}
+                {character.data.subclassId && ` (${nameOf(rules?.subclasses, character.data.subclassId)})`}
               </p>
             )}
           </div>

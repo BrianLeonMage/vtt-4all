@@ -1,14 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { CLASSES, LIMITS, SPECIES, type CharacterSummary, type GameSummary } from '@vtt4all/shared';
+import { DEFAULT_RULES, LIMITS, type CharacterSummary, type GameSummary, type RulesSelection } from '@vtt4all/shared';
 import { ErrorText, Layout } from '../components/Layout';
+import { RulesPicker } from '../components/RulesPicker';
 import { api, errorMessage } from '../lib/api';
-import { useLoc } from '../lib/loc';
+import { nameOf, useBooks, useRules } from '../lib/rules';
 
 export function HomePage() {
   const { t } = useTranslation();
-  const loc = useLoc();
   const navigate = useNavigate();
   const [characters, setCharacters] = useState<CharacterSummary[] | null>(null);
   const [games, setGames] = useState<GameSummary[] | null>(null);
@@ -16,6 +16,15 @@ export function HomePage() {
   const [code, setCode] = useState('');
   const [joinCharacter, setJoinCharacter] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [gameRules, setGameRules] = useState<RulesSelection>(DEFAULT_RULES);
+  const { books } = useBooks();
+  // Todos los libros de mis personajes, para mostrar los nombres de sus clases y especies.
+  const allRules = useMemo<RulesSelection | null>(() => {
+    if (!characters || characters.length === 0) return null;
+    return { system: characters[0]!.rules.system, books: [...new Set(characters.flatMap((character) => character.rules.books))] };
+  }, [characters]);
+  const { rules } = useRules(allRules);
+  const bookName = (id: string) => books?.find((book) => book.id === id)?.name ?? id;
 
   useEffect(() => {
     Promise.all([api<CharacterSummary[]>('/api/characters'), api<GameSummary[]>('/api/games')])
@@ -32,7 +41,7 @@ export function HomePage() {
     event.preventDefault();
     setError(null);
     try {
-      const { id } = await api<{ id: string }>('/api/games', { body: { name: gameName } });
+      const { id } = await api<{ id: string }>('/api/games', { body: { name: gameName, rules: gameRules } });
       navigate(`/games/${id}`);
     } catch (err) {
       setError(errorMessage(err));
@@ -72,8 +81,8 @@ export function HomePage() {
                 <Link to={`/characters/${character.id}`} className="list__item">
                   <strong>{character.name}</strong>
                   <span className="muted">
-                    {loc(SPECIES[character.speciesId].name)} · {loc(CLASSES[character.classId].name)}{' '}
-                    {t('sheet.levelShort', { level: character.level })}
+                    {nameOf(rules?.species, character.speciesId)} · {nameOf(rules?.classes, character.classId)}{' '}
+                    {t('sheet.levelShort', { level: character.level })} · {character.rules.books.map(bookName).join(', ')}
                   </span>
                 </Link>
               </li>
@@ -91,6 +100,9 @@ export function HomePage() {
       <section className="section">
         <div className="section__head">
           <h2>{t('home.games')}</h2>
+          <Link to="/books" className="muted">
+            {t('books.title')}
+          </Link>
         </div>
         {games === null ? (
           <p className="muted">{t('common.loading')}</p>
@@ -102,7 +114,8 @@ export function HomePage() {
                   <strong>{game.name}</strong>
                   <span className="muted">
                     {game.role === 'gm' ? t('game.youAreGm') : t('game.gmIs', { name: game.gmName })} ·{' '}
-                    {t('game.players', { count: game.playerCount, max: LIMITS.playersPerGame })}
+                    {t('game.players', { count: game.playerCount, max: LIMITS.playersPerGame })} ·{' '}
+                    {game.rules.books.map(bookName).join(', ')}
                   </span>
                 </Link>
               </li>
@@ -132,7 +145,7 @@ export function HomePage() {
                 <option value="">{t('home.chooseLater')}</option>
                 {characters?.map((character) => (
                   <option key={character.id} value={character.id}>
-                    {character.name}
+                    {character.name} ({character.rules.books.map(bookName).join(', ')})
                   </option>
                 ))}
               </select>
@@ -150,6 +163,8 @@ export function HomePage() {
                   <span>{t('home.gameName')}</span>
                   <input required maxLength={60} value={gameName} onChange={(e) => setGameName(e.target.value)} />
                 </label>
+                {books && <RulesPicker books={books} value={gameRules} onChange={setGameRules} />}
+                <small className="muted">{t('home.rulesHint')}</small>
                 <button type="submit">{t('home.create')}</button>
                 <small className="muted">
                   {t('home.gamesOwned', { count: ownedGames, max: LIMITS.gamesOwnedPerUser })}

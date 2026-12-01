@@ -1,0 +1,11 @@
+{
+"dragonborn": {"name":"Dracónido"},
+"dwarf": {"name":"Enano"},
+"elf": {"name":"Elfo"},
+"gnome": {"name":"Gnomo"},
+"goliath": {"name":"Goliat"},
+"halfling": {"name":"Mediano"},
+"human": {"name":"Humano"},
+"orc": {"name":"Orco"},
+"tiefling": {"name":"Tiefling"}
+}

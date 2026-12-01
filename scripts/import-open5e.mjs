@@ -23,7 +23,10 @@ if (!sourceDir) {
   console.error('Uso: node scripts/import-open5e.mjs <carpeta de datos srd-2024 de open5e-api>');
   process.exit(1);
 }
-const outDir = fileURLToPath(new URL(`../content/${DOCUMENT}`, import.meta.url));
+// Libro del SRD (docs/formato-libros.md). Clases, subclases, especies y trasfondos
+// (content/classes.json…) se mantienen a mano: este script no los toca.
+const bookDir = fileURLToPath(new URL(`../content/books/${DOCUMENT}`, import.meta.url));
+const outDir = join(bookDir, 'content');
 
 /** Lee un fixture de Django: [{ model, pk, fields }]. */
 function load(name) {
@@ -317,7 +320,7 @@ for (const [name, list] of Object.entries(data)) {
   // Una entrada por línea: diffs legibles en Git sin inflar el tamaño.
   writeFileSync(join(outDir, `${name}.json`), `[\n${list.map((entry) => JSON.stringify(entry)).join(',\n')}\n]\n`);
 }
-writeFileSync(join(outDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
+writeFileSync(join(bookDir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
 
 console.log(`SRD 5.2 importado en ${outDir}`);
 for (const [name, count] of Object.entries(meta.counts)) console.log(`  ${name}: ${count}`);

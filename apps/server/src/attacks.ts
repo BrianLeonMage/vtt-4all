@@ -14,7 +14,7 @@ import {
   type RollResult,
 } from '@vtt4all/shared';
 import type { CompendiumLocale } from './compendium.js';
-import type { AppContext } from './context.js';
+import { compendiumOf, gameCompendium, type AppContext } from './context.js';
 import { HttpError } from './lib/errors.js';
 import { newId } from './lib/ids.js';
 import { broadcastCharacterTokens, broadcastToken } from './tokens.js';
@@ -84,11 +84,12 @@ function prune(now = Date.now()): void {
 
 /** Conjuros de la hoja con tirada de ataque (los agregados desde el compendio). */
 function spellOptions(ctx: AppContext, character: CharacterDetail): ResolvedOption[] {
+  const compendium = compendiumOf(ctx, character.data.rules);
   const attackBonus = spellAttackBonus(character.sheet);
   // Espacios de conjuro: hasta el nivel más alto que el personaje puede lanzar.
-  const maxSlot = Math.max(0, ...spellAccess(character.data).map((list) => list.maxLevel));
+  const maxSlot = Math.max(0, ...spellAccess(character.data, ctx.store.library.rules(character.data.rules, 'en')).map((list) => list.maxLevel));
   return character.data.spells.flatMap((entry): ResolvedOption[] => {
-    const spell = entry.ref ? ctx.compendium.spell(entry.ref) : undefined;
+    const spell = entry.ref ? compendium.spell(entry.ref) : undefined;
     if (!spell?.attack) return [];
     const type = spell.damageTypes[0] ?? null;
     const topSlot = Math.max(spell.level, maxSlot);
@@ -145,8 +146,8 @@ function characterOptions(ctx: AppContext, character: CharacterDetail): Resolved
 }
 
 /** Acciones de ataque de una criatura del compendio. */
-function creatureOptions(ctx: AppContext, creatureKey: string, locale: CompendiumLocale): ResolvedOption[] {
-  const creature = ctx.compendium.creature(creatureKey, locale);
+function creatureOptions(ctx: AppContext, gameId: string, creatureKey: string, locale: CompendiumLocale): ResolvedOption[] {
+  const creature = gameCompendium(ctx, gameId).creature(creatureKey, locale);
   if (!creature) return [];
   return creature.actions.flatMap((action, index): ResolvedOption[] => {
     const attack = action.attack;
@@ -185,7 +186,7 @@ function resolveAttacker(ctx: AppContext, input: AttackerInput, locale: Compendi
       if (!character) throw new HttpError(404, 'Personaje no encontrado');
       return { name: token.label, characterId: character.id, tokenId: token.id, options: characterOptions(ctx, character) };
     }
-    const options = token.creatureKey ? creatureOptions(ctx, token.creatureKey, locale) : [];
+    const options = token.creatureKey ? creatureOptions(ctx, input.gameId, token.creatureKey, locale) : [];
     return { name: token.label, characterId: null, tokenId: token.id, options };
   }
 
@@ -201,9 +202,9 @@ export function attackOptions(ctx: AppContext, input: AttackerInput, locale: Com
 }
 
 /** CA del objetivo, si se conoce: personaje (su hoja) o criatura del compendio. */
-function targetArmorClass(ctx: AppContext, token: { characterId: string | null; creatureKey: string | null }): number | null {
+function targetArmorClass(ctx: AppContext, gameId: string, token: { characterId: string | null; creatureKey: string | null }): number | null {
   if (token.characterId) return ctx.store.findCharacter(token.characterId)?.sheet.armorClass ?? null;
-  if (token.creatureKey) return ctx.compendium.creature(token.creatureKey)?.armorClass ?? null;
+  if (token.creatureKey) return gameCompendium(ctx, gameId).creature(token.creatureKey)?.armorClass ?? null;
   return null;
 }
 
@@ -234,7 +235,7 @@ export function rollAttack(
   const bonus = option.attackBonus;
   const attackRoll = roll(`1d20${bonus >= 0 ? '+' : ''}${bonus}`);
   const natural = attackRoll.dice[0]?.rolls[0] ?? 0;
-  const armorClass = targetArmorClass(ctx, token);
+  const armorClass = targetArmorClass(ctx, input.gameId, token);
   const crit = natural === 20;
   // 20 natural siempre impacta y 1 natural siempre falla.
   const hit = natural === 20 ? true : natural === 1 ? false : armorClass === null ? null : attackRoll.total >= armorClass;
@@ -335,7 +336,7 @@ export function applyDamage(
   if (!token || token.gameId !== gameId || !token.hp) return null;
 
   // Las defensas se leen en inglés: los tipos de daño del compendio están en inglés.
-  const creature = token.creatureKey ? ctx.compendium.creature(token.creatureKey, 'en') : undefined;
+  const creature = token.creatureKey ? gameCompendium(ctx, gameId).creature(token.creatureKey, 'en') : undefined;
   let amount = 0;
   let adjustment: DamageAdjustment = null;
   for (const part of parts) {

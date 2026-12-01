@@ -1,0 +1,6 @@
+[
+{"key":"acolyte","name":"Acolyte","desc":"","abilities":["int","wis","cha"],"skills":["insight","religion"],"tools":"Calligrapher's Supplies","equipment":"","feat":"magic-initiate","featOptions":{"spellList":"cleric"}},
+{"key":"criminal","name":"Criminal","desc":"","abilities":["dex","con","int"],"skills":["sleightOfHand","stealth"],"tools":"Thieves' Tools","equipment":"","feat":"alert","featOptions":{}},
+{"key":"sage","name":"Sage","desc":"","abilities":["con","int","wis"],"skills":["arcana","history"],"tools":"Calligrapher's Supplies","equipment":"","feat":"magic-initiate","featOptions":{"spellList":"wizard"}},
+{"key":"soldier","name":"Soldier","desc":"","abilities":["str","dex","con"],"skills":["athletics","intimidation"],"tools":"Gaming Set (choose one kind)","equipment":"","feat":"savage-attacker","featOptions":{}}
+]

@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { adjustDamage, doubleDice, type CharacterInput } from '@vtt4all/shared';
+import { DEFAULT_RULES, adjustDamage, doubleDice, type CharacterInput } from '@vtt4all/shared';
 import { applyDamage, attackOptions, rollAttack, rollDamage } from './attacks.js';
-import { Compendium } from './compendium.js';
 import { withItemStats } from './equipment.js';
 import type { AppContext } from './context.js';
 import { openDatabase, runMigrations } from './db.js';
 import { Store } from './store.js';
 
-const compendium = new Compendium();
 
 function setup() {
   const db = openDatabase(':memory:');
@@ -18,7 +16,7 @@ function setup() {
   emitter.to = () => emitter;
   emitter.except = () => emitter;
   emitter.emit = () => true;
-  const ctx = { store, compendium, io: emitter, config: undefined } as unknown as AppContext;
+  const ctx = { store, library: store.library, io: emitter, config: undefined } as unknown as AppContext;
   const gm = store.createUser({ email: 'gm@example.com', displayName: 'GM', passwordHash: 'x', role: 'admin', locale: 'es' });
   const player = store.createUser({ email: 'pj@example.com', displayName: 'PJ', passwordHash: 'x', role: 'user', locale: 'es' });
   const wizard: CharacterInput = {
@@ -80,7 +78,7 @@ describe('Ataques con conjuros', () => {
 
   it('compara la tirada con la CA del objetivo y respeta 1 y 20 naturales', () => {
     const { ctx, base, goblin } = setup();
-    const ac = ctx.compendium.creature('goblin-warrior')!.armorClass;
+    const ac = ctx.library.compendium(DEFAULT_RULES).creature('goblin-warrior')!.armorClass;
     for (let i = 0; i < 200; i++) {
       const { result } = rollAttack(ctx, { ...base, targetTokenId: goblin.id, optionId: 'fb' });
       if (result.natural === 20) expect(result.hit).toBe(true);
@@ -187,7 +185,7 @@ describe('Ataques con conjuros', () => {
   it('las armas equipadas del compendio aparecen como ataque con sus modificadores', () => {
     const { ctx, store, base, character } = setup();
     const data = store.findCharacter(character.id)!.data;
-    const { data: withStats } = withItemStats(compendium, {
+    const { data: withStats } = withItemStats(ctx.library.compendium(DEFAULT_RULES), {
       ...data,
       inventory: [
         { id: 'd', name: 'Daga +1', quantity: 1, weight: 1, equipped: true, notes: '', ref: 'dagger-plus-1' },

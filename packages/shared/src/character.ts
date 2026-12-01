@@ -1,30 +1,18 @@
 import { z } from 'zod';
 import {
-  BACKGROUNDS,
-  BACKGROUND_IDS,
-  CLASSES,
-  CLASS_IDS,
   MAX_LEVEL,
   POINT_BUY_BUDGET,
   POINT_BUY_COST,
   SKILLS,
   SKILL_IDS,
-  SPECIES,
-  SPECIES_IDS,
   SPELL_SCHOOL_IDS,
   STANDARD_ARRAY,
-  SUBCLASSES,
-  SUBCLASS_IDS,
-  SUBCLASS_LEVEL,
   isWeaponProficient,
-  type BackgroundId,
-  type ClassData,
   type SpellSchool,
-  type ClassId,
   type SkillId,
-  type SpeciesId,
-  type SubclassId,
+  type WeaponProficiency,
 } from './srd.js';
+import { DEFAULT_RULES, normalizeRef, rulesSelectionSchema, type Rules, type RulesClass } from './rules.js';
 import { ABILITIES, abilityModifier, proficiencyBonus, type AbilityKey } from './types.js';
 
 const abilityEnum = z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']);
@@ -49,6 +37,9 @@ export type BackgroundBonus = z.infer<typeof backgroundBonusSchema>;
 // ---------- Inventario y conjuros ----------
 
 const entryId = z.string().min(1).max(40);
+
+/** Referencia a contenido de un libro (`srd-2024:wizard`). Las viejas sin libro se completan al leer. */
+const contentRef = z.string().min(1).max(120);
 
 /**
  * Datos de juego de un objeto del compendio, guardados con el objeto del inventario.
@@ -125,10 +116,13 @@ export type CharacterExtras = z.infer<typeof characterExtrasSchema>;
 export const characterInputSchema = z
   .object({
     name: z.string().trim().min(1).max(60),
-    speciesId: z.enum(SPECIES_IDS as [SpeciesId, ...SpeciesId[]]),
-    size: z.enum(['small', 'medium']),
-    classId: z.enum(CLASS_IDS as [ClassId, ...ClassId[]]),
-    backgroundId: z.enum(BACKGROUND_IDS as [BackgroundId, ...BackgroundId[]]),
+    /** Reglas del personaje: sistema y libros. No cambian después de crearlo. */
+    rules: rulesSelectionSchema.default(DEFAULT_RULES),
+    /** Referencias a los libros: `srd-2024:elf`. */
+    speciesId: contentRef,
+    size: z.enum(['tiny', 'small', 'medium', 'large']),
+    classId: contentRef,
+    backgroundId: contentRef,
     scoreMethod: z.enum(['standard', 'pointBuy']),
     baseScores: abilityScoresSchema,
     backgroundBonus: backgroundBonusSchema,
@@ -137,30 +131,27 @@ export const characterInputSchema = z
     /** Nivel del personaje (1 a 20). */
     level: z.number().int().min(1).max(MAX_LEVEL).default(1),
     /** Subclase, elegida desde el nivel 3. */
-    subclassId: z.enum(SUBCLASS_IDS as [SubclassId, ...SubclassId[]]).nullable().default(null),
+    subclassId: contentRef.nullable().default(null),
     /** PV actuales; si falta, se usa el máximo. */
     currentHp: z.number().int().min(0).optional(),
     inventory: z.array(inventoryItemSchema).max(200).default([]),
     currency: currencySchema.default(EMPTY_CURRENCY),
     spells: z.array(spellEntrySchema).max(300).default([]),
   })
-  .superRefine((input, ctx) => {
-    for (const issue of characterRuleIssues(input)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
-    }
-    const subclassIssue = subclassIssueFor(input.classId, input.level, input.subclassId);
-    if (subclassIssue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['subclassId'], message: subclassIssue });
-  });
+;
 
 /** Problema con la subclase elegida, o `null` si es válida (o no hay ninguna). */
-export function subclassIssueFor(classId: ClassId, level: number, subclassId: SubclassId | null | undefined): string | null {
+export function subclassIssueFor(rules: Rules, classId: string, level: number, subclassId: string | null | undefined): string | null {
   if (!subclassId) return null;
-  if (SUBCLASSES[subclassId].classId !== classId) return 'La subclase no es de tu clase';
-  if (level < SUBCLASS_LEVEL) return `La subclase se elige a partir del nivel ${SUBCLASS_LEVEL}`;
+  const subclass = rules.subclasses[subclassId];
+  if (!subclass) return 'Esa subclase no está en las reglas del personaje';
+  if (subclass.class !== classId) return 'La subclase no es de tu clase';
+  const minLevel = rules.classes[classId]?.subclassLevel ?? 3;
+  if (level < minLevel) return `La subclase se elige a partir del nivel ${minLevel}`;
   return null;
 }
 
-export const subclassUpdateSchema = z.object({ subclassId: z.enum(SUBCLASS_IDS as [SubclassId, ...SubclassId[]]).nullable() });
+export const subclassUpdateSchema = z.object({ subclassId: contentRef.nullable() });
 
 export type CharacterInput = z.infer<typeof characterInputSchema>;
 
@@ -169,16 +160,24 @@ export interface RuleIssue {
   message: string;
 }
 
-/** Reglas de creación de nivel 1. Se usan en el servidor (validación) y en el cuestionario (avisos). */
+/**
+ * Reglas de creación según los libros del personaje. Se usan en el servidor (validación)
+ * y en el cuestionario (avisos).
+ */
 export function characterRuleIssues(
   input: Omit<CharacterInput, 'notes' | 'level' | 'subclassId' | 'currentHp' | 'inventory' | 'currency' | 'spells'>,
+  rules: Rules,
 ): RuleIssue[] {
   const issues: RuleIssue[] = [];
-  const species = SPECIES[input.speciesId];
-  const cls = CLASSES[input.classId];
-  const background = BACKGROUNDS[input.backgroundId];
+  const species = rules.species[input.speciesId];
+  const cls = rules.classes[input.classId];
+  const background = rules.backgrounds[input.backgroundId];
+  if (!species) issues.push({ path: ['speciesId'], message: 'Esa especie no está en las reglas elegidas' });
+  if (!cls) issues.push({ path: ['classId'], message: 'Esa clase no está en las reglas elegidas' });
+  if (!background) issues.push({ path: ['backgroundId'], message: 'Ese trasfondo no está en las reglas elegidas' });
+  if (!species || !cls || !background) return issues;
 
-  if (!(species.sizes as readonly string[]).includes(input.size)) {
+  if (!species.sizes.includes(input.size)) {
     issues.push({ path: ['size'], message: 'Tamaño no disponible para esta especie' });
   }
 
@@ -195,7 +194,7 @@ export function characterRuleIssues(
     else if (spent > POINT_BUY_BUDGET) issues.push({ path: ['baseScores'], message: `Gastaste ${spent} de ${POINT_BUY_BUDGET} puntos` });
   }
 
-  const allowed = background.abilities as readonly AbilityKey[];
+  const allowed: readonly AbilityKey[] = background.abilities;
   if (input.backgroundBonus.mode === '2-1') {
     const { plus2, plus1 } = input.backgroundBonus;
     if (plus2 === plus1) issues.push({ path: ['backgroundBonus'], message: 'El +2 y el +1 van en características distintas' });
@@ -204,8 +203,8 @@ export function characterRuleIssues(
     }
   }
 
-  const backgroundSkills = background.skills as readonly SkillId[];
-  const options = cls.skillOptions as readonly SkillId[] | null;
+  const backgroundSkills: readonly SkillId[] = background.skills;
+  const options: readonly SkillId[] | null = cls.skillOptions;
   const unique = new Set(input.classSkills);
   if (unique.size !== input.classSkills.length) issues.push({ path: ['classSkills'], message: 'Habilidades repetidas' });
   if (input.classSkills.length !== cls.skillChoices) {
@@ -240,6 +239,10 @@ export interface ComputedSheet {
   spellcasting: { ability: AbilityKey; saveDc: number; attackBonus: number } | null;
   /** Bono a los ataques de conjuro por objetos equipados. */
   spellAttackItemBonus: number;
+  /** Competencia con armas de la clase. */
+  weaponProficiency: WeaponProficiency;
+  /** Referencias que el personaje usa y que no están en sus libros (por ejemplo, un libro borrado). */
+  missingContent: string[];
 }
 
 /**
@@ -279,7 +282,7 @@ export function weaponAttack(
     : weapon.ranged
       ? 'dex'
       : 'str';
-  const proficient = isWeaponProficient(input.classId, weapon);
+  const proficient = isWeaponProficient(sheet.weaponProficiency, weapon);
   const bonus = item.stats?.magicBonus ?? 0;
   const damageMod = sheet.modifiers[ability] + bonus;
   return {
@@ -292,18 +295,49 @@ export function weaponAttack(
 }
 
 /** Completa los campos que agregaron versiones más nuevas, para personajes guardados antes. */
+/** Subclases guardadas con su id anterior a los libros. */
+const LEGACY_SUBCLASS: Record<string, string> = { openHand: 'open-hand' };
+
+/**
+ * Completa los campos que agregaron versiones más nuevas, para personajes guardados antes.
+ * Los personajes anteriores a los libros usan el SRD y sus referencias no tienen libro.
+ */
 export function withDefaults(
-  data: Omit<CharacterInput, 'level' | 'subclassId' | 'inventory' | 'currency' | 'spells'> & Partial<CharacterInput>,
+  data: Omit<CharacterInput, 'rules' | 'level' | 'subclassId' | 'inventory' | 'currency' | 'spells'> & Partial<CharacterInput>,
 ): CharacterInput {
+  const subclass = data.subclassId ? (LEGACY_SUBCLASS[data.subclassId] ?? data.subclassId) : null;
   return {
     ...data,
+    rules: data.rules ?? DEFAULT_RULES,
+    speciesId: normalizeRef(data.speciesId),
+    classId: normalizeRef(data.classId),
+    backgroundId: normalizeRef(data.backgroundId),
+    subclassId: subclass ? normalizeRef(subclass) : null,
     level: data.level ?? 1,
-    subclassId: data.subclassId ?? null,
-    inventory: data.inventory ?? [],
+    inventory: (data.inventory ?? []).map((item) => (item.ref ? { ...item, ref: normalizeRef(item.ref) } : item)),
     currency: { ...EMPTY_CURRENCY, ...data.currency },
-    spells: data.spells ?? [],
+    spells: (data.spells ?? []).map((spell) => (spell.ref ? { ...spell, ref: normalizeRef(spell.ref) } : spell)),
   };
 }
+
+/** Clase de reemplazo cuando la del personaje no está en sus libros: la hoja se puede abrir igual. */
+const MISSING_CLASS: RulesClass = {
+  ref: '',
+  book: '',
+  name: '?',
+  desc: '',
+  hitDie: 8,
+  primary: ['str'],
+  saves: ['str', 'con'],
+  skillChoices: 0,
+  skillOptions: null,
+  weaponProficiency: 'simple',
+  armorProficiency: [],
+  spellcasting: null,
+  subclassLevel: 3,
+  styles: [],
+  features: [],
+};
 
 /**
  * PV máximos con PV promedio: el dado de golpe completo a nivel 1 y, en cada nivel
@@ -318,24 +352,31 @@ export function maxHitPoints(hitDie: number, level: number, conMod: number): num
 export const levelUpdateSchema = z.object({ level: z.number().int().min(1).max(MAX_LEVEL) });
 
 /** Calcula la hoja a partir de lo elegido en el cuestionario y del nivel. */
-export function computeSheet(input: CharacterInput): ComputedSheet {
+export function computeSheet(input: CharacterInput, rules: Rules): ComputedSheet {
   const level = Math.max(1, Math.min(input.level ?? 1, MAX_LEVEL));
   const pb = proficiencyBonus(level);
-  const cls = CLASSES[input.classId];
-  const background = BACKGROUNDS[input.backgroundId];
+  const cls = rules.classes[input.classId] ?? MISSING_CLASS;
+  const background = rules.backgrounds[input.backgroundId];
+  const species = rules.species[input.speciesId];
+  const missingContent = [
+    rules.classes[input.classId] ? null : input.classId,
+    background ? null : input.backgroundId,
+    species ? null : input.speciesId,
+    input.subclassId && !rules.subclasses[input.subclassId] ? input.subclassId : null,
+  ].filter((ref): ref is string => ref !== null);
 
   const scores = { ...input.baseScores };
   if (input.backgroundBonus.mode === '2-1') {
     scores[input.backgroundBonus.plus2] += 2;
     scores[input.backgroundBonus.plus1] += 1;
   } else {
-    for (const key of background.abilities) scores[key] += 1;
+    for (const key of background?.abilities ?? []) scores[key] += 1;
   }
   for (const key of ABILITIES) scores[key] = Math.min(scores[key], 20);
 
   const modifiers = Object.fromEntries(ABILITIES.map((key) => [key, abilityModifier(scores[key])])) as Record<AbilityKey, number>;
 
-  const saveProficiencies = cls.saves as readonly AbilityKey[];
+  const saveProficiencies: readonly AbilityKey[] = cls.saves;
   const saves = Object.fromEntries(
     ABILITIES.map((key) => {
       const proficient = saveProficiencies.includes(key);
@@ -343,7 +384,7 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
     }),
   ) as ComputedSheet['saves'];
 
-  const proficientSkills = new Set<SkillId>([...input.classSkills, ...background.skills]);
+  const proficientSkills = new Set<SkillId>([...input.classSkills, ...(background?.skills ?? [])]);
   const skills = Object.fromEntries(
     SKILL_IDS.map((id) => {
       const proficient = proficientSkills.has(id);
@@ -354,7 +395,7 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
   const maxHp = maxHitPoints(cls.hitDie, level, modifiers.con);
   const equipped = (input.inventory ?? []).filter((item) => item.equipped && item.stats);
   const spellAttackItemBonus = Math.max(0, ...equipped.map((item) => item.stats?.spellAttackBonus ?? 0));
-  const castingAbility = (cls as ClassData).spellcasting;
+  const castingAbility = cls.spellcasting?.ability;
   const carriedWeight = (input.inventory ?? []).reduce((sum, item) => sum + item.weight * item.quantity, 0);
 
   return {
@@ -368,7 +409,7 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
     currentHp: Math.min(input.currentHp ?? maxHp, maxHp),
     armorClass: armorClassFrom(equipped, modifiers.dex),
     initiative: modifiers.dex,
-    speed: SPECIES[input.speciesId].speed,
+    speed: species?.speed ?? 30,
     passivePerception: 10 + skills.perception.bonus,
     hitDie: cls.hitDie,
     carryingCapacity: scores.str * 15,
@@ -381,6 +422,8 @@ export function computeSheet(input: CharacterInput): ComputedSheet {
         }
       : null,
     spellAttackItemBonus,
+    weaponProficiency: cls.weaponProficiency,
+    missingContent,
   };
 }
 

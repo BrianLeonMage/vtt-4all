@@ -12,6 +12,7 @@ export interface NewToken {
 }
 
 interface Props {
+  gameId: string;
   tokens: Token[];
   isGm: boolean;
   userId: string;
@@ -27,7 +28,7 @@ interface Props {
 const SIZES = [0.5, 1, 2, 3, 4];
 
 /** Lista de tokens activos en la escena. Diseño provisional hasta tener el definitivo. */
-export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, onUpdate, onDelete, placeOwn }: Props) {
+export function TokenPanel({ gameId, tokens, isGm, userId, selectedId, onSelect, onAdd, onUpdate, onDelete, placeOwn }: Props) {
   const { t } = useTranslation();
   const [label, setLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -152,6 +153,7 @@ export function TokenPanel({ tokens, isGm, userId, selectedId, onSelect, onAdd, 
       {isGm && showBestiary && (
         <CompendiumSearch<CompendiumCreatureSummary>
           kind="creatures"
+          params={{ game: gameId }}
           describe={(entry) =>
             `${labels.size(entry.size)} · ${entry.type} · ${t('compendium.cr')} ${entry.challenge} · ${entry.hitPoints} ${t('sheet.hp')}`
           }

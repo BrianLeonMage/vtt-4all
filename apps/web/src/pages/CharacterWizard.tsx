@@ -4,16 +4,12 @@ import { useTranslation } from 'react-i18next';
 import {
   ABILITIES,
   ABILITY_NAMES,
-  BACKGROUNDS,
-  BACKGROUND_IDS,
-  CLASSES,
-  CLASS_IDS,
+  DEFAULT_RULES,
+  PLAY_STYLES,
   POINT_BUY_BUDGET,
   POINT_BUY_COST,
   SKILLS,
   SKILL_IDS,
-  SPECIES,
-  SPECIES_IDS,
   STANDARD_ARRAY,
   characterRuleIssues,
   computeSheet,
@@ -21,46 +17,48 @@ import {
   suggestClasses,
   type AbilityKey,
   type AbilityScores,
-  type BackgroundId,
   type CharacterDetail,
   type CharacterInput,
-  type ClassId,
   type PlayStyle,
+  type Rules,
+  type RulesBackground,
+  type RulesClass,
   type SkillId,
 } from '@vtt4all/shared';
 import { ErrorText, Layout } from '../components/Layout';
+import { RulesPicker } from '../components/RulesPicker';
 import { api, errorMessage } from '../lib/api';
 import { useLoc } from '../lib/loc';
+import { nameOf, useBooks, useRules } from '../lib/rules';
 
-const STEPS = ['style', 'species', 'class', 'background', 'abilities', 'bonus', 'skills', 'review'] as const;
+const STEPS = ['rules', 'style', 'species', 'class', 'background', 'abilities', 'bonus', 'skills', 'review'] as const;
 type Step = (typeof STEPS)[number];
 
-const PLAY_STYLES: PlayStyle[] = ['melee', 'ranged', 'magic', 'support', 'stealth'];
-
 /** Reparte el conjunto estándar priorizando las características principales de la clase. */
-function suggestedScores(classId: ClassId): AbilityScores {
-  const primary = CLASSES[classId].primary as readonly AbilityKey[];
-  const order: AbilityKey[] = [...primary];
+function suggestedScores(cls: RulesClass | undefined): AbilityScores {
+  const order: AbilityKey[] = [...(cls?.primary ?? [])];
   for (const key of ['con', 'dex', 'wis', 'str', 'cha', 'int'] as AbilityKey[]) if (!order.includes(key)) order.push(key);
   const scores = {} as AbilityScores;
   order.forEach((key, index) => (scores[key] = STANDARD_ARRAY[index]!));
   return scores;
 }
 
-function defaultBonus(backgroundId: BackgroundId): CharacterInput['backgroundBonus'] {
-  const [first, second] = BACKGROUNDS[backgroundId].abilities;
+function defaultBonus(background: RulesBackground | undefined): CharacterInput['backgroundBonus'] {
+  if (!background) return { mode: '1-1-1' };
+  const [first, second] = background.abilities;
   return { mode: '2-1', plus2: first, plus1: second };
 }
 
 const initialInput: CharacterInput = {
   name: '',
-  speciesId: 'human',
+  rules: DEFAULT_RULES,
+  speciesId: '',
   size: 'medium',
-  classId: 'fighter',
-  backgroundId: 'soldier',
+  classId: '',
+  backgroundId: '',
   scoreMethod: 'standard',
-  baseScores: suggestedScores('fighter'),
-  backgroundBonus: defaultBonus('soldier'),
+  baseScores: suggestedScores(undefined),
+  backgroundBonus: { mode: '1-1-1' },
   classSkills: [],
   notes: '',
   level: 1,
@@ -70,16 +68,41 @@ const initialInput: CharacterInput = {
   spells: [],
 };
 
+/** Si la clase, especie o trasfondo elegidos no están en las reglas, elige los primeros que haya. */
+function fitToRules(input: CharacterInput, rules: Rules): CharacterInput {
+  const next = { ...input };
+  if (!rules.species[next.speciesId]) {
+    const species = Object.values(rules.species)[0];
+    next.speciesId = species?.ref ?? '';
+    next.size = (species?.sizes[0] ?? 'medium') as CharacterInput['size'];
+  }
+  if (!rules.classes[next.classId]) {
+    const cls = Object.values(rules.classes)[0];
+    next.classId = cls?.ref ?? '';
+    next.classSkills = [];
+    next.scoreMethod = 'standard';
+    next.baseScores = suggestedScores(cls);
+  }
+  if (!rules.backgrounds[next.backgroundId]) {
+    const background = Object.values(rules.backgrounds)[0];
+    next.backgroundId = background?.ref ?? '';
+    next.backgroundBonus = defaultBonus(background);
+  }
+  return next;
+}
+
 export function CharacterWizard() {
   const { t } = useTranslation();
   const loc = useLoc();
   const navigate = useNavigate();
   const { id: editId } = useParams();
-  const [step, setStep] = useState<Step>(editId ? 'species' : 'style');
+  const [step, setStep] = useState<Step>(editId ? 'species' : 'rules');
   const [styles, setStyles] = useState<PlayStyle[]>([]);
   const [input, setInput] = useState<CharacterInput>(initialInput);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { books, error: booksError } = useBooks();
+  const { rules, error: rulesError } = useRules(input.rules);
 
   useEffect(() => {
     if (!editId) return;
@@ -88,14 +111,20 @@ export function CharacterWizard() {
       .catch((err: unknown) => setError(errorMessage(err)));
   }, [editId]);
 
-  const suggestions = useMemo(() => suggestClasses(styles), [styles]);
-  const issues = characterRuleIssues(input);
+  // Al cargar o cambiar las reglas, lo elegido tiene que existir en ellas.
+  useEffect(() => {
+    if (rules) setInput((current) => fitToRules(current, rules));
+  }, [rules]);
+
+  const suggestions = useMemo(() => (rules ? suggestClasses(rules, styles) : []), [rules, styles]);
+  const issues = rules ? characterRuleIssues(input, rules) : [];
   const issuesFor = (field: string) => issues.filter((issue) => issue.path[0] === field);
-  const sheet = issues.length === 0 ? computeSheet(input) : null;
+  const sheet = rules && issues.length === 0 ? computeSheet(input, rules) : null;
 
   const update = (changes: Partial<CharacterInput>) => setInput((current) => ({ ...current, ...changes }));
 
   const stepBlocked: Record<Step, boolean> = {
+    rules: !rules,
     style: false,
     species: input.name.trim().length === 0 || issuesFor('size').length > 0,
     class: false,
@@ -108,7 +137,9 @@ export function CharacterWizard() {
 
   const index = STEPS.indexOf(step);
   const next = () => setStep(STEPS[Math.min(index + 1, STEPS.length - 1)]!);
-  const back = () => setStep(STEPS[Math.max(index - 1, 0)]!);
+  // Al editar, las reglas no cambian: el cuestionario empieza en la especie.
+  const firstStep = editId ? STEPS.indexOf('style') : 0;
+  const back = () => setStep(STEPS[Math.max(index - 1, firstStep)]!);
 
   async function save() {
     setSaving(true);
@@ -126,6 +157,17 @@ export function CharacterWizard() {
   }
 
   // ---------- Pasos ----------
+
+  function renderRules() {
+    if (!books) return <p className="muted">{t('common.loading')}</p>;
+    return (
+      <div className="stack">
+        <p>{t('wizard.rulesExplain')}</p>
+        <RulesPicker books={books} value={input.rules} onChange={(value) => update({ rules: value })} />
+        <ErrorText error={rulesError} />
+      </div>
+    );
+  }
 
   function renderStyle() {
     return (
@@ -151,7 +193,8 @@ export function CharacterWizard() {
   }
 
   function renderSpecies() {
-    const species = SPECIES[input.speciesId];
+    if (!rules) return null;
+    const species = rules.species[input.speciesId];
     return (
       <div className="stack">
         <label className="field">
@@ -160,20 +203,20 @@ export function CharacterWizard() {
         </label>
         <fieldset className="options">
           <legend>{t('wizard.species')}</legend>
-          {SPECIES_IDS.map((id) => (
-            <label key={id} className="option">
+          {Object.values(rules.species).map((option) => (
+            <label key={option.ref} className="option">
               <input
                 type="radio"
                 name="species"
-                checked={input.speciesId === id}
-                onChange={() => update({ speciesId: id, size: SPECIES[id].sizes[0]! })}
+                checked={input.speciesId === option.ref}
+                onChange={() => update({ speciesId: option.ref, size: option.sizes[0] as CharacterInput['size'] })}
               />
-              <strong>{loc(SPECIES[id].name)}</strong>
-              <small className="muted">{t('wizard.speed', { speed: SPECIES[id].speed })}</small>
+              <strong>{option.name}</strong>
+              <small className="muted">{t('wizard.speed', { speed: option.speed })}</small>
             </label>
           ))}
         </fieldset>
-        {species.sizes.length > 1 && (
+        {species && species.sizes.length > 1 && (
           <label className="field">
             <span>{t('wizard.size')}</span>
             <select value={input.size} onChange={(e) => update({ size: e.target.value as CharacterInput['size'] })}>
@@ -190,21 +233,21 @@ export function CharacterWizard() {
   }
 
   function renderClass() {
+    if (!rules) return null;
     return (
       <fieldset className="options">
         <legend>{t('wizard.class')}</legend>
-        {CLASS_IDS.map((id) => {
-          const cls = CLASSES[id];
-          const suggested = suggestions.slice(0, 4).includes(id);
+        {Object.values(rules.classes).map((cls) => {
+          const suggested = suggestions.slice(0, 4).includes(cls.ref);
           return (
-            <label key={id} className={suggested ? 'option option--suggested' : 'option'}>
+            <label key={cls.ref} className={suggested ? 'option option--suggested' : 'option'}>
               <input
                 type="radio"
                 name="class"
-                checked={input.classId === id}
-                onChange={() => update({ classId: id, classSkills: [], baseScores: suggestedScores(id), scoreMethod: 'standard' })}
+                checked={input.classId === cls.ref}
+                onChange={() => update({ classId: cls.ref, classSkills: [], baseScores: suggestedScores(cls), scoreMethod: 'standard' })}
               />
-              <strong>{loc(cls.name)}</strong>
+              <strong>{cls.name}</strong>
               <small className="muted">
                 {t('wizard.hitDie', { die: cls.hitDie })} · {cls.primary.map((key) => loc(ABILITY_NAMES[key])).join(' / ')}
               </small>
@@ -217,29 +260,31 @@ export function CharacterWizard() {
   }
 
   function renderBackground() {
+    if (!rules) return null;
     return (
       <fieldset className="options">
         <legend>{t('wizard.background')}</legend>
-        {BACKGROUND_IDS.map((id) => {
-          const background = BACKGROUNDS[id];
+        {Object.values(rules.backgrounds).map((background) => {
+          const skills: readonly SkillId[] = background.skills;
           return (
-            <label key={id} className="option">
+            <label key={background.ref} className="option">
               <input
                 type="radio"
                 name="background"
-                checked={input.backgroundId === id}
+                checked={input.backgroundId === background.ref}
                 onChange={() =>
                   update({
-                    backgroundId: id,
-                    backgroundBonus: defaultBonus(id),
-                    classSkills: input.classSkills.filter((skill) => !(background.skills as readonly SkillId[]).includes(skill)),
+                    backgroundId: background.ref,
+                    backgroundBonus: defaultBonus(background),
+                    classSkills: input.classSkills.filter((skill) => !skills.includes(skill)),
                   })
                 }
               />
-              <strong>{loc(background.name)}</strong>
+              <strong>{background.name}</strong>
               <small className="muted">
                 {background.abilities.map((key) => loc(ABILITY_NAMES[key])).join(', ')} ·{' '}
-                {background.skills.map((skill) => loc(SKILLS[skill].name)).join(', ')} · {loc(background.originFeat)}
+                {background.skills.map((skill) => loc(SKILLS[skill].name)).join(', ')}
+                {background.feat && ` · ${nameOf(rules.feats, background.feat)}`}
               </small>
             </label>
           );
@@ -258,7 +303,7 @@ export function CharacterWizard() {
           <button
             type="button"
             aria-selected={input.scoreMethod === 'standard'}
-            onClick={() => update({ scoreMethod: 'standard', baseScores: suggestedScores(input.classId) })}
+            onClick={() => update({ scoreMethod: 'standard', baseScores: suggestedScores(rules?.classes[input.classId]) })}
           >
             {t('wizard.standardArray')}
           </button>
@@ -304,7 +349,7 @@ export function CharacterWizard() {
           ))}
         </div>
         {input.scoreMethod === 'standard' && (
-          <button type="button" className="button--ghost" onClick={() => update({ baseScores: suggestedScores(input.classId) })}>
+          <button type="button" className="button--ghost" onClick={() => update({ baseScores: suggestedScores(rules?.classes[input.classId]) })}>
             {t('wizard.suggestScores')}
           </button>
         )}
@@ -318,14 +363,15 @@ export function CharacterWizard() {
   }
 
   function renderBonus() {
-    const background = BACKGROUNDS[input.backgroundId];
-    const options = background.abilities as readonly AbilityKey[];
+    const background = rules?.backgrounds[input.backgroundId];
+    if (!background) return null;
+    const options: readonly AbilityKey[] = background.abilities;
     const bonus = input.backgroundBonus;
     return (
       <div className="stack">
-        <p>{t('wizard.bonusExplain', { background: loc(background.name) })}</p>
+        <p>{t('wizard.bonusExplain', { background: background.name })}</p>
         <div className="tabs">
-          <button type="button" aria-selected={bonus.mode === '2-1'} onClick={() => update({ backgroundBonus: defaultBonus(input.backgroundId) })}>
+          <button type="button" aria-selected={bonus.mode === '2-1'} onClick={() => update({ backgroundBonus: defaultBonus(background) })}>
             +2 / +1
           </button>
           <button type="button" aria-selected={bonus.mode === '1-1-1'} onClick={() => update({ backgroundBonus: { mode: '1-1-1' } })}>
@@ -360,13 +406,14 @@ export function CharacterWizard() {
   }
 
   function renderSkills() {
-    const cls = CLASSES[input.classId];
-    const fromBackground = BACKGROUNDS[input.backgroundId].skills as readonly SkillId[];
-    const options = (cls.skillOptions as readonly SkillId[] | null) ?? SKILL_IDS;
+    const cls = rules?.classes[input.classId];
+    if (!rules || !cls) return null;
+    const fromBackground: readonly SkillId[] = rules.backgrounds[input.backgroundId]?.skills ?? [];
+    const options: readonly SkillId[] = cls.skillOptions ?? SKILL_IDS;
     const full = input.classSkills.length >= cls.skillChoices;
     return (
       <div className="stack">
-        <p>{t('wizard.chooseSkills', { count: cls.skillChoices, class: loc(cls.name) })}</p>
+        <p>{t('wizard.chooseSkills', { count: cls.skillChoices, class: cls.name })}</p>
         <div className="chips">
           {options.map((skill) => {
             const granted = fromBackground.includes(skill);
@@ -414,7 +461,7 @@ export function CharacterWizard() {
       <div className="stack">
         <h3>{input.name}</h3>
         <p className="muted">
-          {loc(SPECIES[input.speciesId].name)} · {loc(CLASSES[input.classId].name)} · {loc(BACKGROUNDS[input.backgroundId].name)}
+          {nameOf(rules?.species, input.speciesId)} · {nameOf(rules?.classes, input.classId)} · {nameOf(rules?.backgrounds, input.backgroundId)}
         </p>
         <div className="stat-row">
           <div className="stat">
@@ -452,6 +499,7 @@ export function CharacterWizard() {
   }
 
   const renderers: Record<Step, () => ReactNode> = {
+    rules: renderRules,
     style: renderStyle,
     species: renderSpecies,
     class: renderClass,
@@ -480,12 +528,15 @@ export function CharacterWizard() {
         </ol>
         <h3>{t(`wizard.steps.${step}`)}</h3>
 
-        <div className="card">{renderers[step]()}</div>
+        {editId && rules && (
+          <p className="muted">{t('wizard.rulesFixed', { books: rules.books.map((book) => book.name).join(', ') })}</p>
+        )}
+        <div className="card">{step === 'rules' || rules ? renderers[step]() : <p className="muted">{t('common.loading')}</p>}</div>
 
-        <ErrorText error={error} />
+        <ErrorText error={error ?? booksError} />
 
         <div className="wizard__nav">
-          <button type="button" className="button--ghost" onClick={back} disabled={index === 0}>
+          <button type="button" className="button--ghost" onClick={back} disabled={index <= firstStep}>
             {t('common.back')}
           </button>
           {step === 'review' ? (

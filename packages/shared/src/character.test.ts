@@ -8,8 +8,34 @@ import {
   withDefaults,
   type CharacterInput,
 } from './character.js';
-import { accessibleSpellLevels, canAccessSpell, maxSpellLevel, spellAccess, suggestClasses } from './srd.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { maxSpellLevel } from './srd.js';
+import { accessibleSpellLevels, buildRules, canAccessSpell, spellAccess, suggestClasses } from './rules.js';
+import { BOOK_COLLECTIONS, bookFileSchema } from './book.js';
+import { characterRuleIssues } from './character.js';
 import { hpState, redactTokenHp, type Token } from './api.js';
+
+/** Reglas del SRD leídas de content/books/srd-2024 (solo clases, especies, trasfondos…). */
+function loadSrdRules() {
+  const dir = new URL('../../../content/books/srd-2024/', import.meta.url);
+  const read = (path: string) => JSON.parse(readFileSync(new URL(path, dir), 'utf8')) as unknown;
+  const { format, ...book } = read('book.json') as Record<string, unknown>;
+  const content = Object.fromEntries(
+    BOOK_COLLECTIONS.filter((name) => ['classes', 'subclasses', 'species', 'backgrounds', 'feats'].includes(name))
+      .filter((name) => existsSync(new URL(`content/${name}.json`, dir)))
+      .map((name) => [name, read(`content/${name}.json`)]),
+  );
+  return buildRules([bookFileSchema.parse({ format, book, content })], 'en');
+}
+const srd = loadSrdRules();
+
+/** Hoja con las reglas del SRD (las referencias sin libro se completan). */
+const sheetOf = (input: Parameters<typeof withDefaults>[0]) => computeSheet(withDefaults(input), srd);
+/** Válido por el esquema y por las reglas del SRD. */
+const valid = (input: unknown) => {
+  const result = characterInputSchema.safeParse(input);
+  return result.success && characterRuleIssues(withDefaults(result.data), srd).length === 0;
+};
 
 const fighter: CharacterInput = {
   name: 'Aldric',
@@ -31,41 +57,41 @@ const fighter: CharacterInput = {
 
 describe('characterInputSchema', () => {
   it('acepta un personaje válido', () => {
-    expect(characterInputSchema.safeParse(fighter).success).toBe(true);
+    expect(valid(fighter)).toBe(true);
   });
 
   it('rechaza un conjunto estándar mal usado', () => {
-    const result = characterInputSchema.safeParse({ ...fighter, baseScores: { ...fighter.baseScores, int: 15 } });
-    expect(result.success).toBe(false);
+    expect(valid({ ...fighter, baseScores: { ...fighter.baseScores, int: 15 } })).toBe(false);
   });
 
   it('rechaza aumentar una característica que el trasfondo no permite', () => {
-    const result = characterInputSchema.safeParse({
-      ...fighter,
-      backgroundBonus: { mode: '2-1', plus2: 'cha', plus1: 'con' },
-    });
-    expect(result.success).toBe(false);
+    expect(
+      valid({
+        ...fighter,
+        backgroundBonus: { mode: '2-1', plus2: 'cha', plus1: 'con' },
+      }),
+    ).toBe(false);
   });
 
   it('rechaza habilidades fuera de la lista o repetidas con el trasfondo', () => {
-    expect(characterInputSchema.safeParse({ ...fighter, classSkills: ['arcana', 'survival'] }).success).toBe(false);
-    expect(characterInputSchema.safeParse({ ...fighter, classSkills: ['athletics', 'survival'] }).success).toBe(false);
-    expect(characterInputSchema.safeParse({ ...fighter, classSkills: ['survival'] }).success).toBe(false);
+    expect(valid({ ...fighter, classSkills: ['arcana', 'survival'] })).toBe(false);
+    expect(valid({ ...fighter, classSkills: ['athletics', 'survival'] })).toBe(false);
+    expect(valid({ ...fighter, classSkills: ['survival'] })).toBe(false);
   });
 
   it('valida la compra por puntos', () => {
     const pointBuy = { ...fighter, scoreMethod: 'pointBuy' as const };
-    expect(characterInputSchema.safeParse({ ...pointBuy, baseScores: { str: 15, dex: 15, con: 15, int: 8, wis: 8, cha: 8 } }).success).toBe(true);
-    expect(characterInputSchema.safeParse({ ...pointBuy, baseScores: { str: 15, dex: 15, con: 15, int: 10, wis: 8, cha: 8 } }).success).toBe(false);
+    expect(valid({ ...pointBuy, baseScores: { str: 15, dex: 15, con: 15, int: 8, wis: 8, cha: 8 } })).toBe(true);
+    expect(valid({ ...pointBuy, baseScores: { str: 15, dex: 15, con: 15, int: 10, wis: 8, cha: 8 } })).toBe(false);
   });
 
   it('rechaza un tamaño que la especie no tiene', () => {
-    expect(characterInputSchema.safeParse({ ...fighter, speciesId: 'gnome', size: 'medium' }).success).toBe(false);
+    expect(valid({ ...fighter, speciesId: 'gnome', size: 'medium' })).toBe(false);
   });
 });
 
 describe('computeSheet', () => {
-  const sheet = computeSheet(fighter);
+  const sheet = sheetOf(fighter);
 
   it('aplica el aumento del trasfondo', () => {
     expect(sheet.scores.str).toBe(17);
@@ -87,15 +113,15 @@ describe('computeSheet', () => {
   });
 
   it('con +1/+1/+1 sube las tres características del trasfondo', () => {
-    const balanced = computeSheet({ ...fighter, backgroundBonus: { mode: '1-1-1' } });
+    const balanced = sheetOf({ ...fighter, backgroundBonus: { mode: '1-1-1' } });
     expect([balanced.scores.str, balanced.scores.dex, balanced.scores.con]).toEqual([16, 14, 15]);
   });
 });
 
 describe('inventario y conjuros', () => {
   it('un guerrero no lanza conjuros; un mago sí', () => {
-    expect(computeSheet(fighter).spellcasting).toBeNull();
-    const wizard = computeSheet({
+    expect(sheetOf(fighter).spellcasting).toBeNull();
+    const wizard = sheetOf({
       ...fighter,
       classId: 'wizard',
       backgroundId: 'sage',
@@ -108,7 +134,7 @@ describe('inventario y conjuros', () => {
   });
 
   it('suma el peso del inventario y calcula la capacidad de carga', () => {
-    const sheet = computeSheet({
+    const sheet = sheetOf({
       ...fighter,
       inventory: [
         { id: 'a', name: 'Cuerda', quantity: 2, weight: 5, equipped: false, notes: '' },
@@ -124,7 +150,7 @@ describe('inventario y conjuros', () => {
     const filled = withDefaults(old);
     expect(filled.inventory).toEqual([]);
     expect(filled.currency.gp).toBe(0);
-    expect(characterInputSchema.safeParse(filled).success).toBe(true);
+    expect(valid(filled)).toBe(true);
   });
 
   it('valida conjuros e inventario', () => {
@@ -143,9 +169,9 @@ describe('utilidades', () => {
   });
 
   it('sugiere clases por estilo de juego', () => {
-    const suggestions = suggestClasses(['magic', 'support']);
-    expect(suggestions.slice(0, 4)).toEqual(expect.arrayContaining(['bard', 'cleric', 'druid']));
-    expect(suggestions).not.toContain('barbarian');
+    const suggestions = suggestClasses(srd, ['magic', 'support']);
+    expect(suggestions.slice(0, 4)).toEqual(expect.arrayContaining(['srd-2024:bard', 'srd-2024:cleric', 'srd-2024:druid']));
+    expect(suggestions).not.toContain('srd-2024:barbarian');
   });
 });
 
@@ -178,41 +204,41 @@ describe('equipo', () => {
   const shield = { id: 's', name: 'Escudo +1', quantity: 1, weight: 6, equipped: true, notes: '', stats: { armor: { acBase: 2, addDex: false, dexCap: null, shield: true }, magicBonus: 1 } };
 
   it('la armadura y el escudo equipados cambian la CA', () => {
-    expect(computeSheet(fighter).armorClass).toBe(11); // 10 + DES 1
-    expect(computeSheet({ ...fighter, inventory: [chain] }).armorClass).toBe(16);
-    expect(computeSheet({ ...fighter, inventory: [chain, shield] }).armorClass).toBe(19);
-    expect(computeSheet({ ...fighter, inventory: [leather] }).armorClass).toBe(12);
+    expect(sheetOf(fighter).armorClass).toBe(11); // 10 + DES 1
+    expect(sheetOf({ ...fighter, inventory: [chain] }).armorClass).toBe(16);
+    expect(sheetOf({ ...fighter, inventory: [chain, shield] }).armorClass).toBe(19);
+    expect(sheetOf({ ...fighter, inventory: [leather] }).armorClass).toBe(12);
     // Sin equipar no cuenta.
-    expect(computeSheet({ ...fighter, inventory: [{ ...chain, equipped: false }] }).armorClass).toBe(11);
+    expect(sheetOf({ ...fighter, inventory: [{ ...chain, equipped: false }] }).armorClass).toBe(11);
   });
 
   it('calcula ataque y daño de armas con característica, competencia y bono mágico', () => {
-    const sheet = computeSheet({ ...fighter, inventory: [longsword] });
+    const sheet = sheetOf({ ...fighter, inventory: [longsword] });
     // FUE 17 (+3), competencia +2, +1 mágico
     expect(weaponAttack(fighter, sheet, longsword)).toMatchObject({ attackBonus: 6, damage: '1d8+4', damageType: 'slashing', ability: 'str', proficient: true });
   });
 
   it('las armas sutiles usan la mejor de FUE y DES y el mago no es competente con marciales', () => {
     const rogue = { ...fighter, classId: 'rogue' as const, scoreMethod: 'standard' as const, baseScores: { str: 8, dex: 15, con: 14, int: 13, wis: 12, cha: 10 }, backgroundBonus: { mode: '2-1' as const, plus2: 'dex' as const, plus1: 'con' as const }, classSkills: ['acrobatics', 'deception', 'insight', 'investigation'] as CharacterInput['classSkills'] };
-    const sheet = computeSheet(rogue);
+    const sheet = sheetOf(rogue);
     expect(weaponAttack(rogue, sheet, rapier)).toMatchObject({ ability: 'dex', proficient: true, attackBonus: 5 });
     const wizard = { ...rogue, classId: 'wizard' as const };
-    expect(weaponAttack(wizard, computeSheet(wizard), rapier)).toMatchObject({ proficient: false, attackBonus: 3 });
+    expect(weaponAttack(wizard, sheetOf(wizard), rapier)).toMatchObject({ proficient: false, attackBonus: 3 });
   });
 });
 
 describe('niveles', () => {
   it('los PV usan el promedio del dado de golpe y la competencia sube cada 4 niveles', () => {
     // Guerrero d10 con CON 15 (+2): 12 a nivel 1 y 6 + 2 = 8 por cada nivel más.
-    expect(computeSheet(fighter)).toMatchObject({ level: 1, maxHp: 12, proficiencyBonus: 2 });
-    expect(computeSheet({ ...fighter, level: 5 })).toMatchObject({ level: 5, maxHp: 44, proficiencyBonus: 3 });
-    expect(computeSheet({ ...fighter, level: 20 })).toMatchObject({ maxHp: 164, proficiencyBonus: 6 });
+    expect(sheetOf(fighter)).toMatchObject({ level: 1, maxHp: 12, proficiencyBonus: 2 });
+    expect(sheetOf({ ...fighter, level: 5 })).toMatchObject({ level: 5, maxHp: 44, proficiencyBonus: 3 });
+    expect(sheetOf({ ...fighter, level: 20 })).toMatchObject({ maxHp: 164, proficiencyBonus: 6 });
   });
 
   it('cada nivel da al menos 1 PV aunque la Constitución sea muy baja', () => {
     const frail = { ...fighter, classId: 'wizard' as const, baseScores: { ...fighter.baseScores, con: 3 }, backgroundBonus: { mode: '2-1' as const, plus2: 'str' as const, plus1: 'dex' as const } };
     // d6 con CON 3 (−4): 6 − 4 = 2 a nivel 1, y 3 + 1 − 4 = 0 → 1 por nivel.
-    expect(computeSheet({ ...frail, level: 3 }).maxHp).toBe(4);
+    expect(sheetOf({ ...frail, level: 3 }).maxHp).toBe(4);
   });
 
   it('los personajes guardados sin nivel son de nivel 1', () => {
@@ -222,39 +248,43 @@ describe('niveles', () => {
   });
 
   it('el nivel va de 1 a 20', () => {
-    expect(characterInputSchema.safeParse({ ...fighter, level: 0 }).success).toBe(false);
-    expect(characterInputSchema.safeParse({ ...fighter, level: 21 }).success).toBe(false);
-    expect(characterInputSchema.safeParse({ ...fighter, level: 20 }).success).toBe(true);
+    expect(valid({ ...fighter, level: 0 })).toBe(false);
+    expect(valid({ ...fighter, level: 21 })).toBe(false);
+    expect(valid({ ...fighter, level: 20 })).toBe(true);
   });
 });
 
 describe('acceso a conjuros por nivel', () => {
+  const access = (classId: string, backgroundId: string, level: number) =>
+    spellAccess({ classId: `srd-2024:${classId}`, backgroundId: `srd-2024:${backgroundId}`, level }, srd);
+  const spell = (level: number, classes: string[]) => ({ key: 'x:y', level, classes: classes.map((c) => `srd-2024:${c}`) });
+
   it('nivel de conjuro más alto según el tipo de lanzador', () => {
-    expect([1, 2, 3, 5, 17, 20].map((level) => maxSpellLevel('wizard', level))).toEqual([1, 1, 2, 3, 9, 9]);
-    expect([1, 4, 5, 9, 17, 20].map((level) => maxSpellLevel('paladin', level))).toEqual([1, 1, 2, 3, 5, 5]);
-    expect([1, 9, 10, 11, 13, 15, 17].map((level) => maxSpellLevel('warlock', level))).toEqual([1, 5, 5, 6, 7, 8, 9]);
-    expect(maxSpellLevel('fighter', 20)).toBeNull();
+    expect([1, 2, 3, 5, 17, 20].map((level) => maxSpellLevel('full', level))).toEqual([1, 1, 2, 3, 9, 9]);
+    expect([1, 4, 5, 9, 17, 20].map((level) => maxSpellLevel('half', level))).toEqual([1, 1, 2, 3, 5, 5]);
+    expect([1, 9, 10, 11, 13, 15, 17].map((level) => maxSpellLevel('pact', level))).toEqual([1, 5, 5, 6, 7, 8, 9]);
+    expect(maxSpellLevel(null, 20)).toBeNull();
   });
 
   it('un mago de nivel 3 ve trucos y conjuros de nivel 1 y 2 de mago', () => {
-    const lists = spellAccess({ classId: 'wizard', backgroundId: 'soldier', level: 3 });
+    const lists = access('wizard', 'soldier', 3);
     expect(accessibleSpellLevels(lists)).toEqual([0, 1, 2]);
-    expect(canAccessSpell(lists, { level: 2, classes: ['wizard', 'sorcerer'] })).toBe(true);
-    expect(canAccessSpell(lists, { level: 3, classes: ['wizard'] })).toBe(false);
-    expect(canAccessSpell(lists, { level: 1, classes: ['cleric'] })).toBe(false);
+    expect(canAccessSpell(lists, spell(2, ['wizard', 'sorcerer']))).toBe(true);
+    expect(canAccessSpell(lists, spell(3, ['wizard']))).toBe(false);
+    expect(canAccessSpell(lists, spell(1, ['cleric']))).toBe(false);
   });
 
   it('los medio lanzadores no tienen trucos de clase', () => {
-    const lists = spellAccess({ classId: 'ranger', backgroundId: 'soldier', level: 5 });
+    const lists = access('ranger', 'soldier', 5);
     expect(accessibleSpellLevels(lists)).toEqual([1, 2]);
-    expect(canAccessSpell(lists, { level: 0, classes: ['ranger'] })).toBe(false);
+    expect(canAccessSpell(lists, spell(0, ['ranger']))).toBe(false);
   });
 
   it('Iniciado en la magia da trucos y nivel 1 de su lista, aunque la clase no lance conjuros', () => {
-    const lists = spellAccess({ classId: 'fighter', backgroundId: 'acolyte', level: 10 });
+    const lists = access('fighter', 'acolyte', 10);
     expect(accessibleSpellLevels(lists)).toEqual([0, 1]);
-    expect(canAccessSpell(lists, { level: 1, classes: ['cleric'] })).toBe(true);
-    expect(canAccessSpell(lists, { level: 2, classes: ['cleric'] })).toBe(false);
-    expect(spellAccess({ classId: 'fighter', backgroundId: 'soldier', level: 20 })).toEqual([]);
+    expect(canAccessSpell(lists, spell(1, ['cleric']))).toBe(true);
+    expect(canAccessSpell(lists, spell(2, ['cleric']))).toBe(false);
+    expect(access('fighter', 'soldier', 20)).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenera la versión en español del compendio (content/srd-2024/es) a partir de la
+# Regenera la versión en español del compendio (content/books/srd-2024/i18n/es) a partir de la
 # traducción comunitaria del SRD 5.2.1 (CC BY 4.0) y de las fuentes del sistema dnd5e de Foundry.
 set -euo pipefail
 

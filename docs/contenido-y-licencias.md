@@ -8,7 +8,7 @@ Todo el código de este repositorio está bajo licencia [MIT](../LICENSE).
 
 Vtt-4all usa el System Reference Document 5.2 (SRD 5.2), obtenido a través de [Open5e](https://open5e.com) ([open5e-api](https://github.com/open5e/open5e-api)).
 
-El contenido vive en `content/srd-2024/` (conjuros, objetos, criaturas, dotes y condiciones), en inglés. El servidor lo lee de ahí, sin conectarse a internet. Para regenerarlo cuando Open5e publique correcciones:
+El SRD es el libro de reglas base de Vtt-4all y vive en `content/books/srd-2024/`, en el [formato de libros](formato-libros.md): `content/` tiene clases, subclases, especies, trasfondos, dotes, conjuros, objetos, criaturas y estados, en inglés. Las clases, subclases, especies y trasfondos se mantienen a mano; el resto sale de Open5e. El servidor lo lee de ahí, sin conectarse a internet. Para regenerarlo cuando Open5e publique correcciones:
 
 ```bash
 npm run srd:import
@@ -16,7 +16,7 @@ npm run srd:import
 
 ### Versión en español
 
-`content/srd-2024/es/` contiene la traducción al español, que se muestra cuando la interfaz está en español. Lo que no está traducido aparece en inglés.
+`content/books/srd-2024/i18n/es/` contiene la traducción al español, que se muestra cuando la interfaz está en español. Lo que no está traducido aparece en inglés.
 
 - Conjuros, objetos, criaturas y dotes: [traducción comunitaria del SRD 5.2.1](https://github.com/foundryvtt-sinregistrar/translate-dnd5e-sdr2-es) de BSMasacre, bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La adaptamos al formato de Vtt-4all: quitamos las notas propias de Foundry y completamos con los valores del SRD en inglés (CD, daño, áreas) las partes que Foundry calcula al vuelo.
 - Estados y algunos términos (propiedades de armas, alineamientos, sentidos): traducción del proyecto Vtt-4all.

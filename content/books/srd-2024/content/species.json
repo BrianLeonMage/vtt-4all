@@ -1,0 +1,11 @@
+[
+{"key":"dragonborn","name":"Dragonborn","desc":"","sizes":["medium"],"speed":30,"traits":[]},
+{"key":"dwarf","name":"Dwarf","desc":"","sizes":["medium"],"speed":30,"traits":[]},
+{"key":"elf","name":"Elf","desc":"","sizes":["medium"],"speed":30,"traits":[]},
+{"key":"gnome","name":"Gnome","desc":"","sizes":["small"],"speed":30,"traits":[]},
+{"key":"goliath","name":"Goliath","desc":"","sizes":["medium"],"speed":35,"traits":[]},
+{"key":"halfling","name":"Halfling","desc":"","sizes":["small"],"speed":30,"traits":[]},
+{"key":"human","name":"Human","desc":"","sizes":["medium","small"],"speed":30,"traits":[]},
+{"key":"orc","name":"Orc","desc":"","sizes":["medium"],"speed":30,"traits":[]},
+{"key":"tiefling","name":"Tiefling","desc":"","sizes":["medium","small"],"speed":30,"traits":[]}
+]

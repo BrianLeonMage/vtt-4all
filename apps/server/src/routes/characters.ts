@@ -1,16 +1,19 @@
 import type { FastifyInstance } from 'fastify';
 import {
   LIMITS,
-  SUBCLASS_LEVEL,
   characterExtrasSchema,
   characterInputSchema,
+  characterRuleIssues,
+  withDefaults,
+  type CharacterInput,
+  type RulesSelection,
   computeSheet,
   hpUpdateSchema,
   levelUpdateSchema,
   subclassIssueFor,
   subclassUpdateSchema,
 } from '@vtt4all/shared';
-import { requireUser, type AppContext } from '../context.js';
+import { compendiumOf, requireUser, type AppContext } from '../context.js';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.js';
 import { broadcastCharacterTokens } from '../tokens.js';
 import { withItemStats } from '../equipment.js';
@@ -28,15 +31,27 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     return { character, isOwner };
   }
 
+  const rulesOf = (selection: RulesSelection) => ctx.library.rules(selection, 'en');
+
+  /** Valida lo elegido en el cuestionario contra los libros del personaje. */
+  function validated(input: CharacterInput, rulesSelection: RulesSelection): CharacterInput {
+    const data = withDefaults({ ...input, rules: rulesSelection });
+    const issues = characterRuleIssues(data, rulesOf(rulesSelection));
+    if (issues.length > 0) throw badRequest(issues[0]!.message, issues);
+    return data;
+  }
+
   app.get('/api/characters', async (request) => store.listCharacters(requireUser(request).id));
 
   app.post('/api/characters', async (request, reply) => {
     const user = requireUser(request);
-    const data = parse(characterInputSchema, request.body);
+    const input = parse(characterInputSchema, request.body);
     if (store.countCharacters(user.id) >= LIMITS.charactersPerUser) {
       throw conflict(`Llegaste al límite de ${LIMITS.charactersPerUser} personajes`);
     }
-    return reply.code(201).send(store.createCharacter(user.id, data));
+    // Las reglas se eligen al crear el personaje y no cambian después.
+    const rules = { system: input.rules.system, books: [...new Set(input.rules.books)] };
+    return reply.code(201).send(store.createCharacter(user.id, validated(input, rules)));
   });
 
   app.get<IdParams>('/api/characters/:id', async (request) => {
@@ -48,7 +63,8 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     const user = requireUser(request);
     const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
     if (!isOwner) throw forbidden();
-    const input = parse(characterInputSchema, request.body);
+    // Las reglas del personaje no cambian: se valida con las que ya tiene.
+    const input = validated(parse(characterInputSchema, request.body), character.data.rules);
     // El cuestionario no edita nivel, subclase, inventario, conjuros ni PV actuales: se conservan.
     // Si cambió la clase, la subclase anterior ya no sirve.
     const updated = store.updateCharacter(character.id, {
@@ -81,10 +97,12 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     if (!isOwner) throw forbidden();
     const { level } = parse(levelUpdateSchema, request.body);
     const before = character.sheet;
-    const maxHp = computeSheet({ ...character.data, level }).maxHp;
+    const rules = rulesOf(character.data.rules);
+    const maxHp = computeSheet({ ...character.data, level }, rules).maxHp;
     const currentHp = Math.max(0, Math.min(before.currentHp + Math.max(0, maxHp - before.maxHp), maxHp));
     // Por debajo del nivel 3 no hay subclase.
-    const subclassId = level >= SUBCLASS_LEVEL ? character.data.subclassId : null;
+    const subclassLevel = rules.classes[character.data.classId]?.subclassLevel ?? 3;
+    const subclassId = level >= subclassLevel ? character.data.subclassId : null;
     const updated = store.updateCharacter(character.id, { ...character.data, level, subclassId, currentHp });
     broadcastCharacterTokens(ctx, character.id);
     return updated;
@@ -96,7 +114,7 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
     if (!isOwner) throw forbidden();
     const { subclassId } = parse(subclassUpdateSchema, request.body);
-    const issue = subclassIssueFor(character.data.classId, character.data.level, subclassId);
+    const issue = subclassIssueFor(rulesOf(character.data.rules), character.data.classId, character.data.level, subclassId);
     if (issue) throw badRequest(issue);
     return store.updateCharacter(character.id, { ...character.data, subclassId });
   });
@@ -107,7 +125,7 @@ export function registerCharacterRoutes(app: FastifyInstance, ctx: AppContext): 
     const { character, isOwner } = loadCharacter(request.params.id, user.id, false);
     if (!isOwner) throw forbidden();
     const extras = parse(characterExtrasSchema, request.body);
-    const { data } = withItemStats(ctx.compendium, {
+    const { data } = withItemStats(compendiumOf(ctx, character.data.rules), {
       ...character.data,
       ...(extras.inventory && { inventory: extras.inventory }),
       ...(extras.currency && { currency: extras.currency }),

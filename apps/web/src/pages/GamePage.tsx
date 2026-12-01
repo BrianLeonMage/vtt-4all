@@ -114,6 +114,7 @@ export function GamePage() {
       if (message.gameId === gameId) setMessages((current) => [...current.slice(-199), message]);
     });
     socket.on('game:members', (members) => setGame((current) => (current ? { ...current, members } : current)));
+    socket.on('game:rules', (rules) => setGame((current) => (current ? { ...current, rules } : current)));
     socket.on('scene:activated', () => void loadGame());
     socket.on('scene:updated', (updated) => {
       setGame((current) =>
@@ -319,6 +320,7 @@ export function GamePage() {
               {tab === 'tokens' &&
                 (scene ? (
                   <TokenPanel
+                    gameId={game.id}
                     tokens={scene.tokens}
                     isGm={isGm}
                     userId={user.id}
@@ -371,7 +373,7 @@ export function GamePage() {
       {hpTokenId && scene?.tokens.some((token) => token.id === hpTokenId) && (
         <HpModal token={scene.tokens.find((token) => token.id === hpTokenId)!} isGm={isGm} onClose={closeHp} />
       )}
-      {statblockKey && <StatblockModal creatureKey={statblockKey} onClose={closeStatblock} />}
+      {statblockKey && <StatblockModal gameId={game.id} creatureKey={statblockKey} onClose={closeStatblock} />}
       {sheetCharacterId && <SheetModal characterId={sheetCharacterId} userId={user.id} isGm={isGm} onClose={closeSheet} />}
     </Layout>
   );

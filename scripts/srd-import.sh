@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Descarga los datos del SRD 5.2 de Open5e y regenera content/srd-2024.
+# Descarga los datos del SRD 5.2 de Open5e y regenera content/books/srd-2024/content.
 # Solo hace falta cuando Open5e publica correcciones; el resultado se guarda en el repo.
 set -euo pipefail
 

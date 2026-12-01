@@ -24,8 +24,10 @@ if (!translationRepo || !dnd5eRepo) {
   process.exit(1);
 }
 
-const contentDir = fileURLToPath(new URL('../content/srd-2024', import.meta.url));
-const outDir = join(contentDir, 'es');
+const bookDir = fileURLToPath(new URL('../content/books/srd-2024', import.meta.url));
+const contentDir = join(bookDir, 'content');
+// Capa de traducción del libro. Las de clases, especies y trasfondos se mantienen a mano.
+const outDir = join(bookDir, 'i18n', 'es');
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const norm = (text) => String(text).toLowerCase().replace(/’/g, "'").replace(/[^a-z0-9]/g, '');
 

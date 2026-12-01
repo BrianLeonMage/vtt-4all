@@ -48,8 +48,8 @@ Otros comandos:
 | `npm run build` | Compila `shared`, servidor y cliente |
 | `npm start` | Arranca el servidor ya compilado, que también sirve el cliente |
 | `npm run format` | Da formato con Prettier |
-| `npm run srd:import` | Vuelve a descargar el SRD 5.2 de Open5e a `content/srd-2024` |
-| `npm run srd:import-es` | Regenera la traducción al español en `content/srd-2024/es` |
+| `npm run srd:import` | Vuelve a descargar el SRD 5.2 de Open5e a `content/books/srd-2024` |
+| `npm run srd:import-es` | Regenera la traducción al español en `content/books/srd-2024/i18n/es` |
 
 ## Instalar en Linux o Termux
 

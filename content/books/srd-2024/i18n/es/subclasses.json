@@ -1,0 +1,14 @@
+{
+"berserker": {"name":"Senda del Berserker"},
+"lore": {"name":"Colegio del Conocimiento"},
+"life": {"name":"Dominio de la Vida"},
+"land": {"name":"Círculo de la Tierra"},
+"champion": {"name":"Campeón"},
+"open-hand": {"name":"Guerrero de la Mano Abierta"},
+"devotion": {"name":"Juramento de Devoción"},
+"hunter": {"name":"Cazador"},
+"thief": {"name":"Ladrón"},
+"draconic": {"name":"Hechicería Dracónica"},
+"fiend": {"name":"Patrón Infernal"},
+"evoker": {"name":"Evocador"}
+}
